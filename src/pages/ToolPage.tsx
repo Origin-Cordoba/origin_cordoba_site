@@ -1,0 +1,118 @@
+import { useEffect } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowRight, Lock, Plus } from 'lucide-react'
+import { categoryOf, relatedTools, toolBySlug } from '../data/tools'
+import { markUsed } from '../lib/prefs'
+import { toolTitle } from '../seo'
+import Breadcrumbs from '../components/Breadcrumbs'
+import FavouriteButton from '../components/FavouriteButton'
+import Shape from '../components/Shape'
+import ToolList from '../components/ToolRow'
+import ToolWidget from '../tools'
+import NotFound from './NotFound'
+
+const featureTones = ['accent-rust', 'accent-teal', 'accent-gold', 'accent-plum']
+
+/** One page per tool: the tool itself first, then how to use it, questions and related tools. */
+export default function ToolPage() {
+  const { slug } = useParams()
+  const tool = toolBySlug(slug)
+
+  useEffect(() => {
+    if (tool) markUsed(tool.slug)
+  }, [tool])
+
+  if (!tool) {
+    return <NotFound title="Tool not found" message="There is no tool at that address. It may have a new name." back={{ to: '/tools', label: 'Open the tools library' }} />
+  }
+
+  const cat = categoryOf(tool)
+  const Icon = tool.icon
+  const wide = tool.widget.kind === 'sprite-sheet-maker' || tool.widget.kind === 'model-to-sprite'
+
+  return (
+    <>
+      <section className="page pb-8 pt-10 sm:pt-14">
+        <Breadcrumbs items={[['Home', '/'], ['Tools', '/tools'], [cat.name, `/tools/category/${cat.slug}`], [tool.name, `/tools/${tool.slug}`]]} />
+        <div className={`mt-6 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8 accent-${cat.accent}`}>
+          <span className="relative hidden h-28 w-28 flex-none items-center justify-center text-[var(--accent-on)] sm:flex">
+            <Shape kind="burst" fill="var(--accent-dim)" spin className="absolute inset-0 h-full w-full" />
+            <Icon className="relative h-11 w-11" strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="title">{toolTitle(tool)}</h1>
+            <p className="lead measure mt-4">{tool.description}</p>
+          </div>
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          {tool.badge && <span className={`chip tone accent-${cat.accent}`}>{tool.badge === 'AI' ? 'AI cut-out' : tool.badge}</span>}
+          <span className="chip">Free, no sign-up</span>
+          <span className="chip">
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            Nothing you add is uploaded
+          </span>
+          <FavouriteButton slug={tool.slug} name={tool.name} withLabel className="ml-1" />
+          {wide && <a href="#how-to" className="btn btn-ghost btn-sm">How it works</a>}
+        </div>
+      </section>
+
+      <section aria-label={tool.name} className={wide ? `mx-auto w-full ${tool.widget.kind === 'model-to-sprite' ? 'max-w-[92rem]' : 'max-w-[100rem]'} px-2 pb-3 sm:px-4 sm:pb-4` : 'page pb-8'}>
+        <ToolWidget tool={tool} />
+      </section>
+
+      <div className="page">
+        <section id="how-to" aria-labelledby="how-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
+          <div>
+            <h2 id="how-heading" className="heading">How to use the {toolTitle(tool)}</h2>
+          </div>
+          <ol className="steps">
+            {tool.steps.map((s, i) => (
+              <li key={i}>{s}</li>
+            ))}
+          </ol>
+        </section>
+
+        {tool.features && (
+          <section aria-labelledby="features-heading" className="pt-16 sm:pt-24">
+            <h2 id="features-heading" className="heading">What you get</h2>
+            <dl className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {tool.features.map(([name, text], i) => (
+                <div key={name} className={`tone rounded-[32px] p-7 ${featureTones[i % featureTones.length]}`}>
+                  <dt className="text-xl font-semibold">{name}</dt>
+                  <dd className="mt-2 leading-relaxed opacity-85">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        <section aria-labelledby="faq-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
+          <h2 id="faq-heading" className="heading">Questions</h2>
+          <div>
+            {tool.faqs.map((f, i) => (
+              <details key={f.q} className="faq" open={i === 0}>
+                <summary>
+                  {f.q}
+                  <span className="faq-icon" aria-hidden="true"><Plus className="h-[18px] w-[18px]" /></span>
+                </summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="related-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:items-start lg:gap-14">
+          <div>
+            <h2 id="related-heading" className="heading">Related tools</h2>
+            <p className="body mt-4 text-[1.05rem]">Hover over one for a quick look.</p>
+            <Link to={`/tools/category/${cat.slug}`} className="btn btn-outline btn-sm mt-6">
+              More in {cat.name}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <ToolList tools={relatedTools(tool)} accent={cat.accent} />
+        </section>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprite Sheet Maker</title>
+<meta name="description" content="Turn a GIF or MP4 animation loop into a clean, game-ready sprite sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="host.css">
+<script>try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="M8.5 20H20M4.6 14.4l8.3-8.3a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 20H8.3l-3.7-3.7a1.3 1.3 0 0 1 0-1.9zM9 10l5 5"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5-8.6 8.6-5-5zM5.9 13.1 4 20l6.9-1.9"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20 15 9M14 4v2.5M19.5 4.5l-1.8 1.8M20 10h-2.5M10.5 5.6 9 4.1M17.3 12.7l1.5 1.5"/></symbol>
+  <symbol id="i-wandkeep" viewBox="0 0 24 24"><path d="M4 20 13 11M15.5 3.5v5M13 6h5M19.5 11.5l-1.6 1.6M11 4.6 9.6 3.2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-pick" viewBox="0 0 24 24"><path d="m14 7 3 3M4 20l1-4 9.5-9.5a2.1 2.1 0 0 1 3 3L8 19z"/></symbol>
+  <symbol id="i-onion" viewBox="0 0 24 24"><rect x="3" y="8" width="12" height="12" rx="2" stroke-dasharray="2.5 2.5"/><rect x="9" y="4" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-select" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M12 4h2M4 12v2M8 20H5a1 1 0 0 1-1-1v-1M18 4h1a1 1 0 0 1 1 1v3M12 13l8 3-3.5 1.5L15 21z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
+</svg>
+
+<main class="layout">
+  <!-- ============================================================ settings column -->
+  <aside class="panel" aria-label="Settings">
+    <section class="step" id="step1">
+      <h2><span class="num">1</span>Your animation<button type="button" class="link help-link" id="helpBtn">How it works</button></h2>
+      <label class="drop" id="drop" tabindex="0">
+        <input type="file" id="file" accept=".gif,.mp4,.webm,.mov,.m4v,video/webm,video/quicktime,.webp,.png,.apng,image/gif,video/mp4,image/webp,image/png,image/apng" hidden>
+        <span class="drop-title">Drop an animation here</span>
+        <span class="drop-sub">or <u>choose a file</u>: GIF, MP4, WebP or animated PNG</span>
+        <span class="drop-sub">Sharp clips with a plain background give the cleanest edges. <span id="dropLimit"></span></span>
+      </label>
+      <button type="button" class="link" id="sampleBtn">No file handy? Try the sample walk cycle</button>
+
+      <div class="clip" id="clipCard" hidden>
+        <div class="clip-head">
+          <img id="clipThumb" alt="" width="48" height="48">
+          <div>
+            <p class="clip-name" id="clipName"></p>
+            <p class="clip-facts" id="clipFacts"></p>
+          </div>
+          <button type="button" class="ghost small" id="changeBtn">Change</button>
+        </div>
+        <p class="clip-loop" id="clipLoop"></p>
+      </div>
+    </section>
+
+    <section class="step" id="step2" data-locked="true">
+      <h2><span class="num">2</span>Settings</h2>
+
+      <fieldset class="field">
+        <legend>Background</legend>
+        <div class="seg seg5" id="bgSeg" role="radiogroup" aria-label="Background">
+          <label><input type="radio" name="bg" value="auto" checked><span>Auto</span></label>
+          <label><input type="radio" name="bg" value="flood"><span>Plain</span></label>
+          <label><input type="radio" name="bg" value="grabcut"><span>Busy</span></label>
+          <label><input type="radio" name="bg" value="ai"><span>AI</span></label>
+          <label><input type="radio" name="bg" value="none"><span>Keep</span></label>
+        </div>
+        <p class="hint" id="bgHint">Picks the right method for your clip. Recommended.</p>
+        <div class="sub" id="aiSetup" hidden>
+          <p class="sub-label">One-time setup</p>
+          <p class="hint" id="aiSetupText">The AI cut-out runs on your computer. Setting it up downloads two free models (about 355 MB), once.</p>
+          <button type="button" class="ghost" id="aiDownload"><svg class="ico"><use href="#i-down"/></svg><span>Set up AI</span></button>
+          <div class="meter" id="aiMeter" hidden><span id="aiMeterBar"></span></div>
+          <p class="hint" id="aiProgress" aria-live="polite"></p>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="frames" class="label">Frames in the sheet</label>
+        <div class="stepper">
+          <button type="button" class="ghost" data-step="-1" aria-label="Fewer frames">&minus;</button>
+          <input type="number" id="frames" min="1" max="256" value="8" inputmode="numeric">
+          <button type="button" class="ghost" data-step="1" aria-label="More frames">+</button>
+        </div>
+        <p class="hint" id="framesHint">Evenly spaced through one loop.</p>
+      </div>
+
+      <fieldset class="field">
+        <legend>Frame height in pixels</legend>
+        <div class="seg seg5" id="sizeSeg" role="radiogroup">
+          <label><input type="radio" name="size" value="64"><span>64</span></label>
+          <label><input type="radio" name="size" value="128" checked><span>128</span></label>
+          <label><input type="radio" name="size" value="256"><span>256</span></label>
+          <label><input type="radio" name="size" value="512"><span>512</span></label>
+          <label><input type="radio" name="size" value="orig"><span>Full</span></label>
+        </div>
+        <p class="hint" id="sizeHint">The width follows your character's shape.</p>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Look</legend>
+        <div class="seg seg2" role="radiogroup" aria-label="Look">
+          <label><input type="radio" name="style" value="original" checked><span>Original</span></label>
+          <label><input type="radio" name="style" value="pixel"><span>Pixel art</span></label>
+        </div>
+        <div class="sub" id="origOpts">
+          <p class="sub-label" id="edgesLabel">Edges</p>
+          <div class="seg seg2" role="radiogroup" aria-labelledby="edgesLabel">
+            <label><input type="radio" name="edges" value="crisp" checked><span>Crisp</span></label>
+            <label><input type="radio" name="edges" value="soft"><span>Soft</span></label>
+          </div>
+          <p class="hint" id="edgesHint">A clean cut around the character. Right for most sprites.</p>
+        </div>
+        <div class="sub" id="pixelOpts" hidden>
+          <p class="sub-label" id="coloursLabel">Colours</p>
+          <div class="seg" role="radiogroup" aria-labelledby="coloursLabel">
+            <label><input type="radio" name="colours" value="8"><span>8</span></label>
+            <label><input type="radio" name="colours" value="16" checked><span>16</span></label>
+            <label><input type="radio" name="colours" value="32"><span>32</span></label>
+            <label><input type="radio" name="colours" value="64"><span>64</span></label>
+          </div>
+          <p class="sub-label" id="ditherLabel">Dithering</p>
+          <div class="seg seg3" role="radiogroup" aria-labelledby="ditherLabel">
+            <label><input type="radio" name="dither" value="none" checked><span>Off</span></label>
+            <label><input type="radio" name="dither" value="ordered"><span>Pattern</span></label>
+            <label><input type="radio" name="dither" value="diffusion"><span>Smooth</span></label>
+          </div>
+          <p class="hint" id="ditherHint">Flat areas of colour, the classic pixel-art look.</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Character position</legend>
+        <div class="seg seg3" role="radiogroup">
+          <label><input type="radio" name="align" value="static" checked><span>In place</span></label>
+          <label><input type="radio" name="align" value="feet"><span>Feet down</span></label>
+          <label><input type="radio" name="align" value="centroid"><span>Follow</span></label>
+        </div>
+        <p class="hint" id="alignHint">Keeps the original framing. Best for clips that walk on the spot.</p>
+      </fieldset>
+
+      <details class="adv" id="adv">
+        <summary>Advanced settings</summary>
+
+        <div class="group">
+          <h3>Cut-out</h3>
+          <label class="check"><input type="checkbox" id="defringe" checked> Remove light halo around the edge</label>
+          <label class="check"><input type="checkbox" id="pockets" checked> Clear background trapped between limbs and hair</label>
+          <label class="check"><input type="checkbox" id="smooth"> Steady the outline between frames</label>
+          <label class="label" for="aiModel">AI model (when Background is AI)</label>
+          <select id="aiModel">
+            <option value="auto" selected>Choose for me</option>
+            <option value="cartoon">Cartoon and anime</option>
+            <option value="general">Photos and film</option>
+          </select>
+          <label class="label" for="edgeSmooth">Edge smoothing <output id="edgeSmoothOut">1</output></label>
+          <input type="range" id="edgeSmooth" min="0" max="3" step="0.5" value="1">
+        </div>
+
+        <div class="group">
+          <h3>Colours</h3>
+          <p class="hint">Remove a colour that was left behind, or protect one that is getting cut out.</p>
+          <div class="row">
+            <button type="button" class="ghost" id="pickRemove"><svg class="ico"><use href="#i-pick"/></svg>Pick colour to remove</button>
+            <button type="button" class="ghost" id="pickKeep"><svg class="ico"><use href="#i-pick"/></svg>Pick colour to keep</button>
+          </div>
+          <div class="row hexrow">
+            <input type="text" id="hex" placeholder="#ffffff" aria-label="Colour as hex code" maxlength="7">
+            <button type="button" class="ghost small" id="addRemove">Remove</button>
+            <button type="button" class="ghost small" id="addKeep">Keep</button>
+          </div>
+          <p class="chips-label" id="removeLabel" hidden>Removed colours</p>
+          <div class="swatches" id="removeList"></div>
+          <p class="chips-label" id="keepLabel" hidden>Kept colours</p>
+          <div class="swatches" id="keepList"></div>
+          <label class="label" for="colorTol">How similar a shade counts <output id="colorTolOut">30</output></label>
+          <input type="range" id="colorTol" min="0" max="120" value="30">
+          <label class="label" for="keepTol">Keep similarity <output id="keepTolOut">30</output></label>
+          <input type="range" id="keepTol" min="0" max="120" value="30">
+          <label class="label" for="colorMode">Remove the colour</label>
+          <select id="colorMode">
+            <option value="everywhere">Everywhere in the frame</option>
+            <option value="touching">Only where it touches the background</option>
+          </select>
+        </div>
+
+        <div class="group">
+          <h3>Image clean-up</h3>
+          <label class="label" for="denoise">Reduce noise</label>
+          <select id="denoise"><option value="none" selected>Off</option><option value="temporal">Temporal</option><option value="gaussian">Gaussian</option><option value="median">Median</option><option value="bilateral">Bilateral</option><option value="nlm">Nlm</option></select>
+          <label class="label" for="deblur">Sharpen a blurry clip</label>
+          <select id="deblur"><option value="none" selected>Off</option><option value="unsharp">Unsharp</option><option value="laplacian">Laplacian</option><option value="wiener">Wiener</option><option value="rl">Rl</option></select>
+          <label class="label" for="blurSigma">Blur size to undo</label>
+          <input type="number" id="blurSigma" min="0.3" max="5" step="0.1" value="1.5">
+          <p class="hint">Only sharpen clips that really are blurry. On a sharp clip it adds ripples.</p>
+        </div>
+
+        <div class="group">
+          <h3>Loop and timing</h3>
+          <label class="check"><input type="checkbox" id="loopDetect" checked> Find the loop automatically</label>
+          <label class="label" for="holds">Repeated frames</label>
+          <select id="holds">
+            <option value="auto">Merge automatically</option>
+            <option value="1">Always merge</option>
+            <option value="0">Keep them</option>
+          </select>
+          <label class="label" for="playFps">Playback speed (frames per second)</label>
+          <input type="number" id="playFps" min="1" max="120" step="0.5" placeholder="Same as the clip">
+        </div>
+
+        <div class="group">
+          <h3>Sheet layout</h3>
+          <div class="row two">
+            <div><label class="label" for="columns">Columns</label><input type="number" id="columns" min="1" max="64" placeholder="Auto"></div>
+            <div><label class="label" for="padding">Space around frames</label><input type="number" id="padding" min="0" max="32" value="0"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="extrude"> Fill the space with edge pixels (stops seams in games)</label>
+          <p class="label">Exact frame size (overrides the height above)</p>
+          <div class="row two">
+            <div><input type="number" id="cellW" min="1" max="4096" placeholder="Width" aria-label="Exact frame width"></div>
+            <div><input type="number" id="cellH" min="1" max="4096" placeholder="Height" aria-label="Exact frame height"></div>
+          </div>
+          <label class="label" for="resize">Resize method</label>
+          <select id="resize"><option value="nearest">Nearest</option><option value="bilinear">Bilinear</option><option value="bicubic">Bicubic</option><option value="lanczos" selected>Lanczos</option><option value="area">Area</option><option value="gaussian">Gaussian</option></select>
+          <label class="check"><input type="checkbox" id="hardAlpha"> No half see-through pixels at the edge</label>
+          <p class="hint" id="hardAlphaHint" hidden>Always on for pixel art.</p>
+        </div>
+
+        <div class="group">
+          <h3>Tools</h3>
+          <div class="row">
+            <button type="button" class="ghost" id="compareBtn">Compare background methods</button>
+            <button type="button" class="ghost" id="testBtn">Run self-test</button>
+          </div>
+          <pre class="testout" id="testOut" hidden></pre>
+        </div>
+      </details>
+    </section>
+
+    <div class="create">
+      <button type="button" class="primary" id="createBtn" disabled>Create sprite sheet</button>
+      <p class="create-note" id="createNote">Upload an animation to begin.</p>
+    </div>
+  </aside>
+
+  <!-- ============================================================ stage -->
+  <section class="stage" aria-live="polite">
+    <div class="welcome" id="welcome">
+      <div class="strip demo" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h1>Every frame of your loop, lined up and ready for the game.</h1>
+      <p>Drop in a GIF or MP4. The background is removed, the loop is found, and the frames are packed into one sheet with the data Unity needs to slice it. You can touch up any frame by hand before downloading.</p>
+      <ul class="first-steps">
+        <li><b>First time?</b> Press <b>Try the sample walk cycle</b> on the left to see the whole process in under a minute.</li>
+        <li><b>Best results:</b> one character doing one loop (walk, run, idle) on a plain background or a scene where the camera stays still.</li>
+        <li><b>Stuck?</b> <b>How it works</b> at the top right explains each step and the editor's keys.</li>
+      </ul>
+    </div>
+
+    <div class="view" id="previewView" hidden>
+      <div class="view-head">
+        <h2>Preview</h2>
+        <p class="muted" id="previewInfo"></p>
+        <p class="tip" id="qualityTip" hidden></p>
+        <button type="button" class="link" id="toEditBtn" hidden>Back to the sprite sheet</button>
+      </div>
+      <div class="pickbar" id="pickBar" hidden>
+        <span id="pickText">Click the picture to pick a colour.</span>
+        <button type="button" class="ghost small" id="pickCancel">Cancel</button>
+      </div>
+      <div class="pair">
+        <figure>
+          <div class="frame plain"><img id="origImg" alt="Original frame" draggable="false"></div>
+          <figcaption>Original</figcaption>
+        </figure>
+        <figure>
+          <div class="frame checker"><img id="cutImg" alt="Frame with the background removed" draggable="false"><span class="busy" id="cutBusy" hidden></span></div>
+          <figcaption>Result</figcaption>
+        </figure>
+      </div>
+      <div class="scrub">
+        <button type="button" class="ghost icon" id="prevPlay" aria-label="Play the preview" title="Play or pause (P)"><svg class="ico"><use href="#i-play"/></svg></button>
+        <label for="scrub">Frame</label>
+        <input type="range" id="scrub" min="0" max="0" value="0">
+        <output id="scrubOut">1 of 1</output>
+      </div>
+      <aside class="tipcard" data-tip="preview-fix" aria-label="Tips for the preview">
+        <svg class="ico"><use href="#i-bulb"/></svg>
+        <div>
+          <p><b>Check a few frames</b> with the Frame slider or Play before you create the sheet.</p>
+          <p><b>Bits of background still left?</b> Create the sheet anyway. In the editor you can erase them by hand on any frame, and Restore brings back anything that was cut by mistake.</p>
+          <p><b>Background stuck between the legs, arms or hair?</b> Use <button type="button" class="link" id="tipPickRemove">Pick colour to remove</button> and click that colour in the picture. If the character has that colour too, <button type="button" class="link" id="tipPickKeep">Pick colour to keep</button> protects it. This clears most pockets, but not every time.</p>
+        </div>
+        <button type="button" class="tip-x" aria-label="Hide these tips" title="Hide these tips">&times;</button>
+      </aside>
+      <div class="compare" id="compareView" hidden>
+        <div class="view-head"><h3>Background methods on this frame</h3><button type="button" class="ghost small" id="compareClose">Close</button></div>
+        <div class="compare-grid" id="compareGrid"></div>
+      </div>
+    </div>
+
+    <div class="view" id="editView" hidden>
+      <div class="view-head">
+        <h2><span class="num">3</span>Edit and export</h2>
+        <div class="head-actions">
+          <button type="button" class="link" id="backBtn">Change settings</button>
+          <a class="primary btn dl" id="dlPng" href="#" download><svg class="ico"><use href="#i-down"/></svg>Download sprite sheet</a>
+        </div>
+      </div>
+      <p class="summary" id="summary"></p>
+      <div class="palette" id="palette" hidden><span class="palette-label">Palette</span><span class="palette-chips" id="paletteChips"></span></div>
+      <ul class="notices" id="notices"></ul>
+
+      <div class="editor">
+        <div class="toolbar" role="toolbar" aria-label="Frame editing tools">
+          <div class="tools" role="radiogroup" aria-label="Tool">
+            <button type="button" class="tool" data-tool="erase" aria-label="Eraser" aria-pressed="true" title="Eraser (E)"><svg class="ico"><use href="#i-erase"/></svg><span>Eraser</span></button>
+            <button type="button" class="tool" data-tool="restore" aria-label="Restore" aria-pressed="false" title="Restore from the original (R)"><svg class="ico"><use href="#i-restore"/></svg><span>Restore</span></button>
+            <button type="button" class="tool" data-tool="magic" aria-label="Magic erase" aria-pressed="false" title="Magic erase: click an area of one colour (W)"><svg class="ico"><use href="#i-wand"/></svg><span>Magic erase</span></button>
+            <button type="button" class="tool" data-tool="keep" aria-label="Magic keep" aria-pressed="false" title="Magic keep: click a missing area to bring that colour back from the original (K)"><svg class="ico"><use href="#i-wandkeep"/></svg><span>Magic keep</span></button>
+            <button type="button" class="tool" data-tool="select" aria-label="Select" aria-pressed="false" title="Select a part of the frame to keep, erase or bring back (S)"><svg class="ico"><use href="#i-select"/></svg><span>Select</span></button>
+          </div>
+          <div class="tool-opt" id="sizeOpt">
+            <label for="brush">Size</label>
+            <input type="range" id="brush" min="1" max="64" value="8">
+            <output id="brushOut">8 px</output>
+          </div>
+          <div class="tool-opt" id="tolOpt" hidden>
+            <label for="magicTol" title="How similar a colour must be to count as the same area">Similarity</label>
+            <input type="range" id="magicTol" min="0" max="160" value="40" aria-label="Similarity">
+            <output id="magicTolOut">40</output>
+            <label class="check inline"><input type="checkbox" id="magicAll"> Whole frame</label>
+          </div>
+          <div class="tool-opt sel-opt" id="selOpt" hidden>
+            <div class="mini-seg" role="radiogroup" aria-label="Selection shape">
+              <button type="button" data-shape="rect" aria-pressed="true" title="Drag a box">Box</button>
+              <button type="button" data-shape="lasso" aria-pressed="false" title="Draw around the part you want">Lasso</button>
+            </div>
+            <span class="sel-actions" id="selActions" role="group" aria-label="With the selection">
+              <button type="button" class="ghost small" id="selKeep" title="Clear everything outside the selection" disabled>Keep only this</button>
+              <button type="button" class="ghost small" id="selErase" title="Clear the selection (Delete)" disabled>Erase this</button>
+              <button type="button" class="ghost small" id="selRestore" title="Copy the original picture back inside the selection" disabled>Bring back</button>
+              <label class="check inline" title="Do it on every frame, with the same selection"><input type="checkbox" id="selAll"> All frames</label>
+            </span>
+          </div>
+          <div class="history">
+            <div class="tips-pop">
+              <button type="button" class="ghost icon" id="tipsBtn" aria-expanded="false" aria-controls="tipsPanel" aria-label="Editing tips" title="Editing tips"><svg class="ico"><use href="#i-bulb"/></svg></button>
+              <div class="popover" id="tipsPanel" role="dialog" aria-label="Editing tips" hidden>
+                <h4>Editing tips</h4>
+                <ul>
+                  <li><b>One frame at a time.</b> Pick a frame in the strip under the picture. Each frame is edited on its own.</li>
+                  <li><b>Eraser</b> (E) paints leftovers away. <b>Restore</b> (R) paints the original back where too much was cut.</li>
+                  <li><b>Magic erase</b> (W) clears a patch of one colour with one click, and <b>Magic keep</b> (K) brings a missing patch back. Raise Similarity if too little is caught.</li>
+                  <li><b>Select</b> (S): drag a box or draw a lasso, then choose <b>Keep only this</b>, <b>Erase this</b> or <b>Bring back</b>. Tick All frames to do the same on every frame.</li>
+                  <li><b>Zoom and move:</b> scroll to zoom where the pointer is, hold Space and drag to move, 0 fits the frame.</li>
+                  <li><b>Mistakes:</b> Ctrl+Z undoes, and Reset frame goes back to the automatic result. Edits save by themselves.</li>
+                  <li><b>Lining up details:</b> the layered-squares button (O) shows the previous frame faintly behind this one.</li>
+                </ul>
+              </div>
+            </div>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="ghost icon toggle" id="onionBtn" aria-pressed="false" title="Show the previous frame faintly (O)" aria-label="Show the previous frame faintly"><svg class="ico"><use href="#i-onion"/></svg></button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="ghost icon" id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ico"><use href="#i-undo"/></svg></button>
+            <button type="button" class="ghost icon" id="redoBtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="ico"><use href="#i-redo"/></svg></button>
+            <button type="button" class="ghost small" id="resetBtn">Reset frame</button>
+          </div>
+        </div>
+
+        <div class="workspace">
+          <div class="canvas-cell">
+            <div class="canvas-wrap checker" id="canvasWrap">
+              <div class="canvas-stack" id="canvasStack">
+                <canvas id="onion" aria-hidden="true"></canvas>
+                <canvas id="ed" aria-label="Frame being edited"></canvas>
+                <svg class="sel-overlay" id="selOverlay" aria-hidden="true" preserveAspectRatio="none"><path class="sel-fill" id="selFill"/><path class="sel-a" id="selA"/><path class="sel-b" id="selB"/></svg>
+                <div class="ring" id="ring" hidden></div>
+              </div>
+            </div>
+            <div class="hud">
+              <div class="pill" role="group" aria-label="Zoom">
+                <button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out (-)">&minus;</button>
+                <button type="button" id="zoomOutTxt" class="zoom-level" title="Show at actual size (1)">100%</button>
+                <button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+                <button type="button" id="zoomFit" title="Fit the frame in view (0)">Fit</button>
+              </div>
+              <div class="pill swatches-bd" role="radiogroup" aria-label="Backdrop">
+                <button type="button" class="bd checker" data-bd="checker" aria-pressed="true" title="Checkerboard backdrop" aria-label="Checkerboard backdrop"></button>
+                <button type="button" class="bd" data-bd="dark" aria-pressed="false" title="Dark backdrop" aria-label="Dark backdrop"></button>
+                <button type="button" class="bd" data-bd="light" aria-pressed="false" title="Light backdrop" aria-label="Light backdrop"></button>
+                <button type="button" class="bd" data-bd="green" aria-pressed="false" title="Green backdrop" aria-label="Green backdrop"></button>
+              </div>
+            </div>
+          </div>
+          <aside class="anim-pane" aria-label="Animation preview">
+            <div class="anim-box checker"><canvas id="anim" aria-label="Animation preview"></canvas></div>
+            <div class="anim-ctrl">
+              <button type="button" class="ghost icon" id="playBtn" aria-label="Pause the animation" title="Play or pause (P)"><svg class="ico"><use href="#i-pause"/></svg></button>
+              <span id="fpsOut" class="muted"></span>
+            </div>
+          </aside>
+        </div>
+
+        <div class="strip" id="strip" role="listbox" aria-label="Frames"></div>
+      </div>
+
+      <div class="export">
+        <p class="save-state" id="saveState">No edits yet.</p>
+        <h3 class="dl-title">More downloads</h3>
+        <ul class="dl-list">
+          <li><a class="dl" id="dlJson" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Unity</b><small>Frame data for slicing the sheet (.json)</small></span></a></li>
+          <li><a class="dl" id="dlGodot" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Godot 4</b><small>Ready-made animation for AnimatedSprite2D (.tres)</small></span></a></li>
+          <li><a class="dl" id="dlAtlas" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Phaser and PixiJS</b><small>Texture atlas (.json)</small></span></a></li>
+          <li><a class="dl" id="dlGif" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Animated GIF</b><small>The finished loop, to share or check</small></span></a></li>
+          <li><a class="dl" id="dlZip" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Separate frames</b><small>Every frame as its own PNG (.zip)</small></span></a></li>
+          <li><a class="dl" id="dlAll" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Everything</b><small>All of these in one .zip, with a short guide</small></span></a></li>
+        </ul>
+        <p class="hint">Not sure which one you need? <b>Everything</b> has them all, plus a short guide. Every download includes your hand edits.</p>
+        <details class="unity">
+          <summary>How to use the files in your engine</summary>
+          <h4>Unity</h4>
+          <ol>
+            <li>Drag the PNG into your Assets folder and select it.</li>
+            <li>Set Texture Type to Sprite (2D and UI), Sprite Mode to Multiple, Filter Mode to Point for pixel art, and Compression to None.</li>
+            <li>Open the Sprite Editor, choose Slice, then Grid By Cell Size, and enter <b id="uCell"></b>. Offset <b id="uOff"></b>, padding <b id="uPad"></b>. Set Pivot to Bottom.</li>
+            <li>Select the sliced sprites in order and drag them into the scene to create the animation. Set its sample rate to <b id="uFps"></b>.</li>
+          </ol>
+          <h4>Godot 4</h4>
+          <ol>
+            <li>Put the PNG and the .tres file in the same folder of your project.</li>
+            <li>Add an AnimatedSprite2D node and drag the .tres file onto its Sprite Frames property. Press play in the SpriteFrames panel to check it.</li>
+            <li>For pixel art, set the node's Texture Filter to Nearest so the pixels stay crisp.</li>
+          </ol>
+          <h4>Phaser and PixiJS</h4>
+          <ol>
+            <li>Phaser: load it with <code>this.load.atlas(key, png, json)</code>. The frame names are listed in the file.</li>
+            <li>PixiJS: <code>Assets.load(json)</code> gives a spritesheet whose <code>animations</code> list holds the whole loop.</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="overlayText">Building your sprite sheet</p>
+      <p class="muted" id="overlaySub">Busy backgrounds take longer, up to a minute for long clips.</p>
+      <div class="meter wide" role="progressbar" aria-label="Progress"><span id="overlayBar"></span></div>
+      <p class="overlay-stage" id="overlayStage" aria-live="polite"></p>
+      <button type="button" class="ghost small" id="overlayCancel">Cancel</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<dialog class="help" id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How it works</h2>
+  <ol>
+    <li><b>Upload</b> a GIF, MP4, WebP or animated PNG of one animation, like a walk or idle loop. Plain backgrounds, line drawings on paper and still scenes (the camera does not move) all work. For cartoon or film scenes where Auto misses parts of the character, choose <b>AI</b> under Background (a one-time download of about 355 MB, then it runs on your computer).</li>
+    <li><b>Check the preview.</b> Move the frame slider to see the cut-out on different frames. If something is left behind or cut away, open Advanced settings and pick a colour to remove or keep.</li>
+    <li><b>Choose a look.</b> Original keeps the colours of the clip; Soft edges keep the see-through blend on hair and fur. Pixel art shrinks the colours to one small palette shared by every frame, so nothing flickers.</li>
+    <li><b>Create the sheet.</b> The loop is found, frames are picked evenly, lined up and packed into one image.</li>
+    <li><b>Touch up frames.</b> Use the eraser for leftovers and Restore to paint back anything that was cut away. Magic erase clears a patch of one colour in one click; Magic keep brings a cut-away patch of one colour back in one click. Undo works per frame.</li>
+    <li><b>Download</b> the sheet with the file your engine needs: Unity, Godot 4, Phaser or PixiJS. You can also get an animated GIF of the loop, every frame separately, or everything in one ZIP.</li>
+  </ol>
+  <h3>In the editor</h3>
+  <dl class="keys">
+    <dt>E, R, W, K</dt><dd>Eraser, Restore, Magic erase, Magic keep</dd>
+    <dt>[ and ]</dt><dd>Smaller or bigger brush</dd>
+    <dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>Undo and redo (each frame has its own history)</dd>
+    <dt>Left and right arrows</dt><dd>Previous or next frame</dd>
+    <dt>Mouse wheel</dt><dd>Zoom in or out where the pointer is</dd>
+    <dt>Hold Space and drag</dt><dd>Move around a zoomed frame (or drag with the middle button)</dd>
+    <dt>+, -, 0, 1</dt><dd>Zoom in, zoom out, fit, actual size</dd>
+    <dt>S</dt><dd>Select a part of the frame (box or lasso)</dd>
+    <dt>Delete, Esc</dt><dd>Erase the selection, clear the selection</dd>
+    <dt>O</dt><dd>Show the previous frame faintly</dd>
+    <dt>P</dt><dd>Play or pause the animation</dd>
+  </dl>
+  <form method="dialog" class="help-actions"><button type="button" class="link" id="showTips">Show the tips again</button><button class="primary">Got it</button></form>
+</dialog>
+
+<script src="host.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

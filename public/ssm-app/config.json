@@ -1,0 +1,21 @@
+{
+  "pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/",
+  "ort": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/",
+  "maxUploadMb": 100,
+  "models": {
+    "cartoon": {
+      "url": "https://huggingface.co/fofr/comfyui/resolve/main/rembg/isnet-anime.onnx",
+      "size": 176069933
+    },
+    "general": {
+      "url": "https://huggingface.co/fofr/comfyui/resolve/main/rembg/isnet-general-use.onnx",
+      "size": 178648008
+    }
+  },
+  "wheels": [
+    "wheels/blinker-1.9.0-py3-none-any.whl",
+    "wheels/flask-3.1.3-py3-none-any.whl",
+    "wheels/itsdangerous-2.2.0-py3-none-any.whl",
+    "wheels/werkzeug-3.1.9-py3-none-any.whl"
+  ]
+}

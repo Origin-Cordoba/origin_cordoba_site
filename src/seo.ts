@@ -1,0 +1,196 @@
+import { categories, categoryBySlug } from './data/categories'
+import { tools, toolBySlug, toolsIn, type Tool } from './data/tools'
+import { EMAIL, SISTER, SITE_NAME } from './site'
+
+export { EMAIL, SITE_NAME }
+export const DEFAULT_IMAGE = '/og-image.jpg'
+
+export type Meta = {
+  title: string
+  description: string
+  path: string
+  image?: string
+  type?: 'website' | 'article'
+  jsonLd?: Record<string, unknown>[]
+  noindex?: boolean
+  /** The main image of the page, fetched first so it shows sooner. */
+  preload?: { href: string; srcset?: string; sizes?: string }
+}
+
+const full = (t: string) => `${t} | ${SITE_NAME}`
+
+export const toolTitle = (t: Tool) =>
+  t.category === 'image-converters' && t.slug !== 'image-converter' ? `${t.name} Converter` : t.name
+
+/** Every address the site has, for prerendering and the sitemap. */
+export function allPaths() {
+  const paths = ['/', '/tools', '/about', '/privacy']
+  for (const c of categories) paths.push(`/tools/category/${c.slug}`)
+  for (const t of tools) paths.push(`/tools/${t.slug}`)
+  return paths
+}
+
+/** Title, description and structured data for one address. `origin` is the site's
+    address (https://example.com) so links in structured data are absolute. */
+export function metaFor(path: string, origin: string): Meta {
+  const url = (p: string) => origin + p
+  const org = {
+    '@type': 'Organization',
+    '@id': url('/#organization'),
+    name: SITE_NAME,
+    url: url('/'),
+    logo: url('/apple-touch-icon.png'),
+    email: EMAIL,
+    // the sister site, so search engines know both belong to the same people
+    sameAs: [SISTER.url],
+  }
+  const crumbs = (items: [string, string][]) => ({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url(p) })),
+  })
+  const itemList = (list: Tool[]) => ({
+    '@type': 'ItemList',
+    numberOfItems: list.length,
+    itemListElement: list.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.name, url: url(`/tools/${t.slug}`) })),
+  })
+
+  const p = path.replace(/\/+$/, '') || '/'
+  const parts = p.split('/').filter(Boolean)
+
+  if (p === '/') {
+    return {
+      title: `${SITE_NAME}: free online tools for game makers`,
+      description: `${tools.length} free tools that run in your browser: sprite sheet maker, 3D model to sprite sheet, image converters and compressors, app icons and colour palettes. No uploads, no sign-up.`,
+      path: p,
+      jsonLd: [
+        { '@context': 'https://schema.org', ...org },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: SITE_NAME,
+          url: url('/'),
+          publisher: { '@id': url('/#organization') },
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: { '@type': 'EntryPoint', urlTemplate: url('/tools?q={search_term_string}') },
+            'query-input': 'required name=search_term_string',
+          },
+        },
+      ],
+    }
+  }
+
+  if (p === '/tools') {
+    return {
+      title: full('Free online tools for images and game assets'),
+      description: `${tools.length} free tools that run in your browser: sprite sheets, image conversion and compression, app icons and colour palettes. No uploads, no sign-up.`,
+      path: p,
+      jsonLd: [
+        { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Tools library', url: url(p), mainEntity: itemList(tools) },
+        crumbs([['Home', '/'], ['Tools', '/tools']]),
+      ],
+    }
+  }
+
+  if (parts[0] === 'tools' && parts[1] === 'category') {
+    const c = categoryBySlug(parts[2])
+    if (c) {
+      const list = toolsIn(c.slug)
+      return {
+        title: full(`${c.name}: free online tools`),
+        description: c.description,
+        path: p,
+        jsonLd: [
+          { '@context': 'https://schema.org', '@type': 'CollectionPage', name: c.name, description: c.description, url: url(p), mainEntity: itemList(list) },
+          crumbs([['Home', '/'], ['Tools', '/tools'], [c.name, p]]),
+        ],
+      }
+    }
+  }
+
+  if (parts[0] === 'tools' && parts.length === 2) {
+    const t = toolBySlug(parts[1])
+    if (t) {
+      const c = categoryBySlug(t.category)!
+      const ld: Record<string, unknown>[] = [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: toolTitle(t),
+          url: url(p),
+          description: t.description,
+          applicationCategory: t.category === 'colour' ? 'DesignApplication' : 'MultimediaApplication',
+          operatingSystem: 'Any (runs in a web browser)',
+          browserRequirements: 'Requires JavaScript',
+          isAccessibleForFree: true,
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          provider: { '@id': url('/#organization'), '@type': 'Organization', name: SITE_NAME },
+        },
+        crumbs([['Home', '/'], ['Tools', '/tools'], [c.name, `/tools/category/${c.slug}`], [t.name, p]]),
+      ]
+      if (t.faqs.length) {
+        ld.push({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: t.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+        })
+      }
+      return { title: full(`${toolTitle(t)}, free online tool`), description: t.description, path: p, jsonLd: ld }
+    }
+  }
+
+  if (p === '/about') {
+    return {
+      title: full('About'),
+      description: `${SITE_NAME} is a library of free tools for game makers and artists that run in your browser. Your files stay on your device.`,
+      path: p,
+      jsonLd: [{ '@context': 'https://schema.org', '@type': 'AboutPage', url: url(p), mainEntity: { ...org } }, crumbs([['Home', '/'], ['About', p]])],
+    }
+  }
+
+  if (p === '/privacy') {
+    return {
+      title: full('Privacy'),
+      description: `How ${SITE_NAME} handles your files and data: tools run in your browser and nothing you open is uploaded.`,
+      path: p,
+      jsonLd: [crumbs([['Home', '/'], ['Privacy', p]])],
+    }
+  }
+
+  return {
+    title: full('Page not found'),
+    description: 'That page does not exist, or it has moved.',
+    path: p,
+    noindex: true,
+  }
+}
+
+/** The tags that go in <head> for a page. Used by the prerender step. */
+export function headTags(m: Meta, origin: string) {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+  const image = origin + (m.image ?? DEFAULT_IMAGE)
+  const canonical = origin + (m.path === '/' ? '/' : m.path)
+  const tags = [
+    `<title>${esc(m.title)}</title>`,
+    `<meta name="description" content="${esc(m.description)}" />`,
+    m.noindex ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${esc(canonical)}" />`,
+    `<meta property="og:type" content="${m.type ?? 'website'}" />`,
+    `<meta property="og:site_name" content="${SITE_NAME}" />`,
+    `<meta property="og:title" content="${esc(m.title)}" />`,
+    `<meta property="og:description" content="${esc(m.description)}" />`,
+    `<meta property="og:url" content="${esc(canonical)}" />`,
+    `<meta property="og:image" content="${esc(image)}" />`,
+    '<meta name="twitter:card" content="summary_large_image" />',
+  ]
+  if (m.preload) {
+    const pl = m.preload
+    tags.push(
+      `<link rel="preload" as="image" href="${esc(pl.href)}"${pl.srcset ? ` imagesrcset="${esc(pl.srcset)}" imagesizes="${esc(pl.sizes ?? '100vw')}"` : ''} fetchpriority="high" />`,
+    )
+  }
+  for (const ld of m.jsonLd ?? []) {
+    tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`)
+  }
+  return tags.join('\n    ')
+}

@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import { Routes, Route, useLocation } from 'react-router-dom'
+import Nav from './components/Nav'
+import Footer from './components/Footer'
+import CommandPalette from './components/CommandPalette'
+import RouteEffects from './components/RouteEffects'
+import { UiProvider } from './components/ui'
+import { BackdropShapes } from './components/Shape'
+import Home from './pages/Home'
+import About from './pages/About'
+import Privacy from './pages/Privacy'
+import ToolLibrary from './pages/ToolLibrary'
+import ToolPage from './pages/ToolPage'
+import NotFound from './pages/NotFound'
+
+export default function App() {
+  const { pathname } = useLocation()
+  // fade new pages in after a click, but never on the first load (content shows at once)
+  const navigated = useRef(false)
+  const firstPath = useRef(pathname)
+  useEffect(() => {
+    if (pathname !== firstPath.current) navigated.current = true
+  }, [pathname])
+
+  return (
+    <UiProvider>
+      <div className="relative isolate flex min-h-screen flex-col overflow-x-clip bg-ink font-body">
+        <BackdropShapes />
+        <a
+          href="#main"
+          className="sr-only z-[60] rounded-full bg-rust px-5 py-2.5 text-bone-fixed focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+        >
+          Skip to content
+        </a>
+        <RouteEffects />
+        <Nav />
+        <main id="main" key={pathname} className={`flex-1 ${navigated.current || pathname !== firstPath.current ? 'page-enter' : ''}`}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/tools" element={<ToolLibrary />} />
+            <Route path="/tools/category/:slug" element={<ToolLibrary />} />
+            <Route path="/tools/:slug" element={<ToolPage />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        <Footer />
+        <CommandPalette />
+      </div>
+    </UiProvider>
+  )
+}

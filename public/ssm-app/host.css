@@ -1,0 +1,84 @@
+/* The tool inside the Origin Thulium website: the site's palette, type and rounder
+   corners. Loaded after style.css, so only the design tokens and a few details change.
+   Light uses the site's warm tonal colours; dark is black and white only. */
+
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("/fonts/google-sans-flex.woff2") format("woff2");
+  font-weight: 1 1000;
+  font-display: swap;
+}
+
+:root, :root[data-theme="light"] {
+  --paper: #ffffff;
+  --surface: #f4f4f4;
+  --table: #ebebeb;
+  --ink: #000000;
+  --muted: #545454;
+  --line: #e3e3e3;
+  --line-strong: #c7c7c7;
+  --accent: #000000;
+  --accent-hover: #2b2b2b;
+  --accent-soft: #e8e8e8;
+  --on-accent: #ffffff;
+  --amber: #2b2b2b;
+  --danger: #a3322a;
+  --danger-soft: #ffdad6;
+  --warn-soft: #ebebeb;
+  --warn-ink: #000000;
+  --chk1: #ffffff;
+  --chk2: #ebebeb;
+  --film: #000000;
+  --film-hole: #ffffff;
+  --focus: 0 0 0 3px rgba(154, 69, 32, .35);
+  --radius: 16px;
+  --display: "Google Sans Flex", "Segoe UI", system-ui, sans-serif;
+  --text: "Google Sans Flex", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #000000;
+  --surface: #141414;
+  --table: #1c1c1c;
+  --ink: #ffffff;
+  --muted: #a3a3a3;
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --accent: #ffffff;
+  --accent-hover: #d4d4d4;
+  --accent-soft: #262626;
+  --on-accent: #000000;
+  --amber: #d4d4d4;
+  --danger: #f2b8b5;
+  --danger-soft: #2a1a19;
+  --warn-soft: #262626;
+  --warn-ink: #ffffff;
+  --chk1: #1c1c1c;
+  --chk2: #141414;
+  --film: #000000;
+  --film-hole: #1c1c1c;
+  --focus: 0 0 0 3px rgba(255, 255, 255, .45);
+  color-scheme: dark;
+}
+
+body { font-variation-settings: "ROND" 0; }
+h1, h2, h3, .brand-name, .drop-title { font-weight: 600; letter-spacing: -.01em; }
+
+/* rounder, Material 3 style controls */
+button, .btn, select, input[type="text"], input[type="number"] { border-radius: 999px; }
+.drop, .sub, .panel, .card { border-radius: 24px; }
+.chips span { border-radius: 999px; }
+
+/* the website already has a header; the help link sits beside the first step */
+.step h2 .help-link { margin-left: auto; font-family: var(--text); font-size: .88rem; font-weight: 500; }
+body { height: 100vh; }
+
+/* first visit: Python is loading */
+.boot-note {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30;
+  max-width: min(92vw, 560px); padding: 12px 20px; border-radius: 999px; text-align: center;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .18); font-size: .9rem;
+}
+.boot-note[hidden] { display: none; }
