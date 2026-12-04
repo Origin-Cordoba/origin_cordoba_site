@@ -70,7 +70,8 @@ export default function Home() {
       <section className="hero relative -mt-[calc(var(--nav-h)+1rem)] flex min-h-[min(100svh,58rem)] items-center pb-16 pt-[calc(var(--nav-h)+3rem)]">
         <div className="hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
         <ToolPebbles />
-        <div className="page relative text-center">
+        {/* clicks pass through the empty sides of this block to the shapes behind it */}
+        <div className="page pointer-events-none relative text-center [&>*]:pointer-events-auto">
           <PebbleRow />
           <div className="mx-auto w-max max-w-full">
             <TypedTitle lines={['Free tools for', 'game makers.']} className="display" />
