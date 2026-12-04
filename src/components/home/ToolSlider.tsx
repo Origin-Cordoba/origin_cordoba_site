@@ -1,7 +1,9 @@
-/* The tools slideshow on the home page. Drag or swipe it, use the arrows or the keyboard,
-   or let it move on by itself every few seconds (it waits while you hover, drag or tab
-   into it, and stays still with reduced motion). With a mouse, a glass bubble follows
-   the pointer over it and says what a click or drag will do. */
+/* The tools slideshow on the home page: an endless loop, the current tool in the middle
+   with its neighbours peeking in on both sides (so the last one sits before the first).
+   Drag or swipe it, use the arrows or the keyboard, or let it move on by itself every few
+   seconds; it waits while you hover, drag or tab into it, and stays still with reduced
+   motion. The loop is three copies of the slides: after moving into the first or last
+   copy, it jumps back to the same slide in the middle copy without animating. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -15,79 +17,66 @@ const GAP = 20
 export default function ToolSlider() {
   const items = SLIDES.map((s) => ({ ...s, tool: toolBySlug(s.slug) as Tool })).filter((s) => s.tool)
   const n = items.length
-  const [index, setIndex] = useState(0)
-  const [slideW, setSlideW] = useState(0)
+  const loop = [...items, ...items, ...items]
+  const [pos, setPos] = useState(n) // position in the three copies; the middle copy is n..2n-1
+  const [jump, setJump] = useState(false) // true for the silent jump back to the middle copy
+  const [viewW, setViewW] = useState(0)
   const [drag, setDrag] = useState<number | null>(null)
   const [hold, setHold] = useState(false)
   const [reduced, setReduced] = useState(true)
   const view = useRef<HTMLDivElement>(null)
-  const bubble = useRef<HTMLDivElement>(null)
   const visible = useVisible(view)
   const start = useRef({ x: 0, y: 0, t: 0, moved: false, axis: '' as '' | 'x' | 'y' })
-
-  const go = useCallback((i: number) => setIndex(((i % n) + n) % n), [n])
+  const index = ((pos % n) + n) % n
 
   useEffect(() => setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches), [])
 
-  // slide width: most of the row, so the next slide peeks in
   useEffect(() => {
     const el = view.current
     if (!el) return
-    const ro = new ResizeObserver(() => {
-      const w = el.getBoundingClientRect().width
-      setSlideW(Math.round(w * (w > 900 ? 0.78 : w > 560 ? 0.86 : 0.9)))
-    })
+    const ro = new ResizeObserver(() => setViewW(el.getBoundingClientRect().width))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  const slideW = Math.round(viewW * (viewW > 900 ? 0.72 : viewW > 560 ? 0.82 : 0.88))
+
+  const step = useCallback(
+    (d: number) => {
+      setJump(false)
+      setPos((p) => {
+        const q = p + d
+        // many quick clicks could run past the copies: wrap into the middle copy
+        return q < 0 || q > 3 * n - 1 ? n + (((q % n) + n) % n) : q
+      })
+    },
+    [n],
+  )
+
+  // after the move ends in an outer copy, hop back to the middle copy without animating
+  const settle = () => {
+    if (pos < n || pos >= 2 * n) {
+      setJump(true)
+      setPos(n + index)
+    }
+  }
+  useEffect(() => {
+    if (!jump) return
+    const r = requestAnimationFrame(() => requestAnimationFrame(() => setJump(false)))
+    return () => cancelAnimationFrame(r)
+  }, [jump])
+  // with reduced motion there is no transition to end, so settle straight away
+  useEffect(() => {
+    if (reduced) settle()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, reduced])
 
   // move on by itself
   const paused = hold || drag !== null || !visible || reduced
   useEffect(() => {
     if (paused) return
-    const t = window.setTimeout(() => go(index + 1), AUTO_MS)
+    const t = window.setTimeout(() => step(1), AUTO_MS)
     return () => window.clearTimeout(t)
-  }, [index, paused, go])
-
-  // the cursor bubble eases after the pointer
-  useEffect(() => {
-    const el = view.current
-    const b = bubble.current
-    if (!el || !b || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
-    let raf = 0
-    let on = false
-    const pos = { x: 0, y: 0 }
-    const want = { x: 0, y: 0 }
-    const tick = () => {
-      pos.x += (want.x - pos.x) * 0.22
-      pos.y += (want.y - pos.y) * 0.22
-      b.style.transform = `translate(${pos.x}px, ${pos.y}px) translate(-50%, -50%) scale(${on ? 1 : 0})`
-      raf = requestAnimationFrame(tick)
-    }
-    const move = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect()
-      want.x = e.clientX - r.left
-      want.y = e.clientY - r.top
-      if (!on) {
-        pos.x = want.x
-        pos.y = want.y
-      }
-      on = true
-      const overLink = (e.target as Element).closest('a, button')
-      b.dataset.mode = overLink ? 'link' : 'drag'
-      b.textContent = overLink ? (overLink.tagName === 'A' ? 'Open' : '') : 'Drag'
-      b.hidden = !!overLink && overLink.tagName === 'BUTTON'
-    }
-    const leave = () => (on = false)
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerleave', leave)
-    raf = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(raf)
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerleave', leave)
-    }
-  }, [])
+  }, [pos, paused, step])
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return
@@ -105,23 +94,18 @@ export default function ToolSlider() {
     if (start.current.axis === 'y') return setDrag(null)
     if (start.current.axis === 'x') {
       start.current.moved = true
-      // resist past the ends
-      const edge = (index === 0 && dx > 0) || (index === n - 1 && dx < 0)
-      setDrag(edge ? dx * 0.35 : dx)
+      setDrag(dx)
     }
   }
   const onUp = () => {
     if (drag === null) return
-    const dt = Math.max(1, performance.now() - start.current.t)
-    const v = drag / dt // px per ms
-    let next = index
-    if (drag < -slideW * 0.2 || v < -0.45) next = index + 1
-    else if (drag > slideW * 0.2 || v > 0.45) next = index - 1
-    setIndex(Math.max(0, Math.min(n - 1, next)))
+    const v = drag / Math.max(1, performance.now() - start.current.t) // px per ms
+    if (drag < -slideW * 0.2 || v < -0.45) step(1)
+    else if (drag > slideW * 0.2 || v > 0.45) step(-1)
     setDrag(null)
   }
 
-  const x = -(index * (slideW + GAP)) + (drag ?? 0)
+  const x = (viewW - slideW) / 2 - pos * (slideW + GAP) + (drag ?? 0)
 
   return (
     <div
@@ -131,8 +115,8 @@ export default function ToolSlider() {
       onFocus={() => setHold(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setHold(false)}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') go(index + 1)
-        if (e.key === 'ArrowLeft') go(index - 1)
+        if (e.key === 'ArrowRight') step(1)
+        if (e.key === 'ArrowLeft') step(-1)
       }}
       role="region"
       aria-roledescription="carousel"
@@ -140,7 +124,7 @@ export default function ToolSlider() {
     >
       <div
         ref={view}
-        className="slider-view relative touch-pan-y select-none"
+        className="relative touch-pan-y select-none"
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -154,25 +138,32 @@ export default function ToolSlider() {
         }}
       >
         <div
-          className="slider-track flex"
-          style={{ gap: GAP, transform: `translate3d(${x}px,0,0)`, transition: drag === null ? 'transform 0.75s var(--ease-out)' : 'none' }}
+          className="flex"
+          onTransitionEnd={(e) => e.target === e.currentTarget && settle()}
+          style={{
+            gap: GAP,
+            transform: `translate3d(${x}px,0,0)`,
+            transition: drag !== null || jump || reduced ? 'none' : 'transform 0.8s var(--ease-out)',
+            visibility: viewW ? 'visible' : 'hidden',
+          }}
         >
-          {items.map(({ tool, Visual, checker }, i) => {
+          {loop.map(({ tool, Visual, checker }, k) => {
             const Icon = tool.icon
-            const active = i === index
+            const active = k === pos
+            const near = Math.abs(k - pos) <= 1
             return (
               <article
-                key={tool.slug}
+                key={k}
                 className="slide flex-none"
                 data-active={active}
-                style={{ width: slideW || '86%' }}
+                style={{ width: slideW || '72%', ...(jump ? { transition: 'none' } : null) }}
                 aria-roledescription="slide"
-                aria-label={`${i + 1} of ${n}: ${tool.name}`}
+                aria-label={`${(k % n) + 1} of ${n}: ${tool.name}`}
                 aria-hidden={!active}
-                onClick={() => !active && go(i)}
+                onClick={() => !active && step(k - pos)}
               >
                 <div className={`slide-media relative ${checker ? 'checker' : ''}`}>
-                  <Visual playing={active && visible} />
+                  {near && <Visual playing={active && visible} />}
                   <span className="glass glass-strong absolute bottom-4 left-4 flex h-12 w-12 items-center justify-center rounded-full" aria-hidden="true">
                     <Icon className="h-5 w-5" />
                   </span>
@@ -191,32 +182,29 @@ export default function ToolSlider() {
             )
           })}
         </div>
-        <div ref={bubble} className="cursor-bubble glass glass-strong" aria-hidden="true" />
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-4">
+      <div className="mt-6 flex items-center justify-center gap-4">
+        <button type="button" className="icon-btn h-11 w-11" onClick={() => step(-1)} aria-label="Previous tool">
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
         <div className="flex items-center gap-1.5" role="group" aria-label="Choose a slide">
           {items.map(({ tool }, i) => (
             <button
               key={tool.slug}
               type="button"
-              onClick={() => go(i)}
+              onClick={() => step(i - index)}
               aria-label={`Show ${tool.name}`}
               aria-current={i === index}
               className="slider-dot"
             >
-              {i === index && <span key={`${index}-${paused}`} className="slider-dot-fill" data-paused={paused} style={{ animationDuration: `${AUTO_MS}ms` }} />}
+              {i === index && <span key={`${pos}-${paused}`} className="slider-dot-fill" data-paused={paused} style={{ animationDuration: `${AUTO_MS}ms` }} />}
             </button>
           ))}
         </div>
-        <div className="flex gap-2">
-          <button type="button" className="icon-btn h-12 w-12" onClick={() => go(index - 1)} aria-label="Previous tool">
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <button type="button" className="icon-btn h-12 w-12" onClick={() => go(index + 1)} aria-label="Next tool">
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
+        <button type="button" className="icon-btn h-11 w-11" onClick={() => step(1)} aria-label="Next tool">
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
     </div>
   )

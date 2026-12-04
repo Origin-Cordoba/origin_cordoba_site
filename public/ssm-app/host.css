@@ -3,7 +3,8 @@
    project and are replaced on export; keep site changes in this file).
    The tool is laid out like the site's other big tools: a settings panel and a preview
    panel side by side, as rounded panels with a gap between them, grouped controls,
-   pill buttons and the site's type. Light is pure white and black; dark is white on black. */
+   pill buttons and the site's type, in the same soft neutrals: off-white panels on a
+   white page in light mode, soft black in dark mode. */
 
 @font-face {
   font-family: "Google Sans Flex";
@@ -14,31 +15,31 @@
 
 :root, :root[data-theme="light"] {
   --paper: #ffffff;
-  --surface: #ffffff;
-  --table: #ffffff;
-  --ink: #000000;
-  --muted: #545454;
-  --line: #000000;
-  --line-soft: #000000;
-  --line-strong: #000000;
-  --accent: #000000;
-  --accent-hover: #000000;
-  --accent-soft: #ffffff;
+  --surface: #f6f5f2;
+  --table: #efede8;
+  --ink: #1c1b19;
+  --muted: #6b6760;
+  --line: #e6e2db;
+  --line-soft: #e6e2db;
+  --line-strong: #d3cec5;
+  --accent: #1c1b19;
+  --accent-hover: #34322e;
+  --accent-soft: #ecebe6;
   --on-accent: #ffffff;
-  --amber: #000000;
-  --danger: #000000;
-  --danger-soft: #ffffff;
+  --amber: #1c1b19;
+  --danger: #a3322a;
+  --danger-soft: #fbeceb;
   --warn-soft: #ffffff;
-  --warn-ink: #000000;
+  --warn-ink: #1c1b19;
   --chk1: #ffffff;
-  --chk2: #ffffff;
-  --film: #000000;
-  --film-hole: #ffffff;
-  --panel: #ffffff;
-  --panel-edge: 1.5px solid #000000;
+  --chk2: #efede8;
+  --film: #1c1b19;
+  --film-hole: #f6f5f2;
+  --panel: #f6f5f2;
+  --panel-edge: 0 solid transparent;
   --well: #ffffff;
-  --well-edge: 1.5px solid #000000;
-  --focus: 0 0 0 2px #000000;
+  --well-edge: 0 solid transparent;
+  --focus: 0 0 0 2px #1c1b19;
   --radius: 20px;
   --display: "Google Sans Flex", "Segoe UI", system-ui, sans-serif;
   --text: "Google Sans Flex", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -46,36 +47,36 @@
 }
 
 :root[data-theme="dark"] {
-  --paper: #000000;
-  --surface: #141414;
-  --table: #0a0a0a;
-  --ink: #ffffff;
-  --muted: #a3a3a3;
-  --line: #262626;
-  --line-soft: #262626;
+  --paper: #0f0f0f;
+  --surface: #1b1b1b;
+  --table: #161616;
+  --ink: #f2f2f0;
+  --muted: #a3a3a0;
+  --line: #2a2a2a;
+  --line-soft: #2a2a2a;
   --line-strong: #3a3a3a;
-  --accent: #ffffff;
+  --accent: #f2f2f0;
   --accent-hover: #d4d4d4;
-  --accent-soft: #262626;
-  --on-accent: #000000;
-  --amber: #ffffff;
+  --accent-soft: #2c2c2c;
+  --on-accent: #0f0f0f;
+  --amber: #f2f2f0;
   --danger: #f2b8b5;
   --danger-soft: #2a1a19;
   --warn-soft: #262626;
-  --warn-ink: #ffffff;
-  --chk1: #1c1c1c;
-  --chk2: #141414;
-  --film: #000000;
-  --film-hole: #1c1c1c;
-  --panel: #141414;
+  --warn-ink: #f2f2f0;
+  --chk1: #222222;
+  --chk2: #1b1b1b;
+  --film: #0f0f0f;
+  --film-hole: #232323;
+  --panel: #1b1b1b;
   --panel-edge: 0 solid transparent;
-  --well: #1e1e1e;
+  --well: #232323;
   --well-edge: 0 solid transparent;
   --focus: 0 0 0 2px rgba(255, 255, 255, .6);
   color-scheme: dark;
 }
 
-body { font-variation-settings: "ROND" 0; font-size: 15px; background: transparent; }
+body { font-variation-settings: "ROND" 100; font-size: 15px; background: transparent; }
 h1, h2, h3, .brand-name, .drop-title { font-family: var(--display); font-weight: 500; letter-spacing: -.015em; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
@@ -97,37 +98,34 @@ h1, h2, h3, .brand-name, .drop-title { font-family: var(--display); font-weight:
 button, .btn { border-radius: 999px; font-weight: 500; transition: border-radius .4s cubic-bezier(.3,.7,.2,1), background-color .2s, color .2s; }
 button:hover:not(:disabled), .btn:hover { border-radius: 14px; }
 .primary { padding: 11px 20px; }
-.ghost { border: 1.5px solid var(--line-strong); background: transparent; }
-:root[data-theme="dark"] .ghost { border-width: 1px; }
+.ghost { border: 0; background: var(--well); }
 .ghost:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
 .link { color: var(--ink); font-weight: 500; text-decoration-thickness: 1px; }
 a { color: var(--ink); }
 
 input[type="number"], input[type="text"], select {
-  border-radius: 16px; padding: 9px 14px; background: var(--paper); border: 1.5px solid var(--line-strong);
+  border-radius: 16px; padding: 9px 14px; background: var(--well); border: 1px solid transparent;
 }
-:root[data-theme="dark"] input[type="number"], :root[data-theme="dark"] input[type="text"], :root[data-theme="dark"] select { background: #0a0a0a; border-width: 1px; }
 select { border-radius: 999px; }
 .stepper { grid-template-columns: 44px 1fr 44px; max-width: 210px; }
 .stepper input { border-radius: 999px; font-weight: 500; }
 .stepper button { height: 44px; }
 
 /* segmented choices: one pill, the chosen part filled */
-.seg { border: 1.5px solid var(--line-strong); border-radius: 999px; padding: 3px; gap: 2px; background: transparent; }
-:root[data-theme="dark"] .seg { border-width: 1px; }
+.seg { border: 0; border-radius: 999px; padding: 3px; gap: 2px; background: var(--well); }
 .seg span { border-left: 0; border-radius: 999px; padding: 7px 4px; font-weight: 500; transition: background-color .2s, color .2s; }
 .seg input:checked + span { background: var(--ink); color: var(--paper); }
-.sub .seg { background: transparent; }
+.sub .seg { background: var(--panel); }
 
 /* options that belong to the choice above them: a rounded well */
 .sub { border-left: 0; border-radius: 20px; background: var(--well); border: var(--well-edge); padding: 14px 16px 16px; }
-.chips span { border-width: 1.5px; font-weight: 500; }
+.chips span { border: 0; background: var(--well); font-weight: 500; }
 .chips input:checked + span { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.choices span { border-radius: 20px; border-width: 1.5px; }
+.choices span { border-radius: 20px; border: 0; background: var(--well); }
 .choices input:checked + span { border-color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--ink); }
 
-.drop { border-radius: 24px; border: 2px dashed var(--line-strong); background: transparent; padding: 30px 18px; }
-.drop:hover, .drop.over { border-style: solid; border-color: var(--ink); background: transparent; border-radius: 32px; }
+.drop { border-radius: 24px; border: 2px dashed var(--line-strong); background: var(--well); padding: 30px 18px; }
+.drop:hover, .drop.over { border-color: var(--ink); background: var(--well); border-radius: 32px; }
 .drop-title { font-size: 1.1rem; }
 .clip-loop { border-left: 0; border-radius: 16px; background: var(--well); border: var(--well-edge); padding: 10px 14px; }
 #clipThumb { border-radius: 14px; }
@@ -144,11 +142,9 @@ select { border-radius: 999px; }
 /* ------------------------------------------------------------ preview */
 .welcome h1 { font-weight: 450; letter-spacing: -.04em; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.05; }
 .strip { border-radius: 16px; }
-.frame { border-radius: 22px; border: 1.5px solid var(--line); }
-:root[data-theme="dark"] .frame { border-width: 1px; }
-.toolbar { border-radius: 22px 22px 0 0; border-width: 1.5px; }
-.workspace { border-width: 1.5px; border-radius: 0 0 22px 22px; }
-:root[data-theme="dark"] .toolbar, :root[data-theme="dark"] .workspace { border-width: 1px; }
+.frame { border-radius: 22px; border: 0; }
+.toolbar { border-radius: 22px 22px 0 0; border-width: 1px; background: var(--well); }
+.workspace { border-width: 1px; border-radius: 0 0 22px 22px; }
 .anim-box { border-radius: 16px; }
 .pickbar { border-radius: 999px; border: var(--well-edge); padding: 8px 8px 8px 18px; }
 .notices li { border-radius: 16px; border: var(--well-edge); }
@@ -160,13 +156,6 @@ select { border-radius: 999px; }
 .dl-list a .ico { color: var(--ink); }
 .toast { border-radius: 999px; }
 
-/* see-through areas: fine dots on white in light mode instead of a grey checkerboard */
-:root:not([data-theme="dark"]) :is(.checker, .strip.demo span, .thumb .cell) {
-  background: #ffffff radial-gradient(#000000 0.8px, transparent 1px) 0 0 / 10px 10px;
-}
-:root:not([data-theme="dark"]) .thumb { color: #ffffff; }
-:root:not([data-theme="dark"]) .bd[data-bd="checker"] { background: #ffffff radial-gradient(#000000 0.8px, transparent 1px) 0 0 / 5px 5px; box-shadow: inset 0 0 0 1px #000; }
-
 /* the website already has a header; the help link sits beside the first step */
 .step h2 .help-link { margin-left: auto; font-family: var(--text); font-size: .88rem; font-weight: 500; }
 body { height: 100vh; }
@@ -175,7 +164,7 @@ body { height: 100vh; }
 .boot-note {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30;
   max-width: min(92vw, 560px); padding: 12px 20px; border-radius: 999px; text-align: center;
-  background: var(--panel); color: var(--ink); border: 1.5px solid var(--line-strong); font-size: .9rem;
+  background: var(--panel); color: var(--ink); border: 0; box-shadow: 0 12px 32px -14px rgba(0,0,0,.25); font-size: .9rem;
 }
 .boot-note[hidden] { display: none; }
 

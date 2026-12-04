@@ -7,7 +7,7 @@ import { searchTools } from '../lib/search'
 import { clearRecent, usePrefs } from '../lib/prefs'
 import ToolList from '../components/ToolRow'
 import ToolSearch from '../components/ToolSearch'
-import ParticleField from '../components/home/ParticleField'
+import ToolPebbles, { PebbleRow } from '../components/home/ToolPebbles'
 import TypedTitle from '../components/home/TypedTitle'
 import ToolSlider from '../components/home/ToolSlider'
 import WordReveal from '../components/home/WordReveal'
@@ -66,21 +66,23 @@ export default function Home() {
   const fish = games[0]
   return (
     <>
-      {/* hero: the strokes behind it follow the pointer */}
+      {/* hero: soft shapes holding tools float around the title */}
       <section className="hero relative -mt-[calc(var(--nav-h)+1rem)] flex min-h-[min(100svh,58rem)] items-center pb-16 pt-[calc(var(--nav-h)+3rem)]">
-        <ParticleField />
+        <div className="hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
+        <ToolPebbles />
         <div className="page relative text-center">
-          <div data-particle-clear className="mx-auto w-max max-w-full">
+          <PebbleRow />
+          <div className="mx-auto w-max max-w-full">
             <TypedTitle lines={['Free tools for', 'game makers.']} className="display" />
           </div>
-          <p data-particle-clear className="lead mx-auto mt-7 max-w-[34rem]">
+          <p className="lead mx-auto mt-7 max-w-[34rem]">
             Sprite sheets, 3D to sprites, image conversion, app icons and colour. Everything runs in your browser, and
             nothing is uploaded.
           </p>
-          <div data-particle-clear className="mx-auto mt-10 max-w-[40rem] text-left">
+          <div className="mx-auto mt-10 max-w-[40rem] text-left">
             <ToolSearch glass />
           </div>
-          <ul data-particle-clear className="mx-auto mt-5 flex max-w-[44rem] flex-wrap justify-center gap-2" aria-label="Popular tools">
+          <ul className="mx-auto mt-5 flex max-w-[44rem] flex-wrap justify-center gap-2" aria-label="Popular tools">
             {POPULAR.map(([slug, label]) => (
               <li key={slug}>
                 <Link to={`/tools/${slug}`} className="chip-link">{label}</Link>

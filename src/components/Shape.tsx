@@ -19,6 +19,8 @@ const PATHS = {
   cookie: shape(9, 0.12),
   clover: shape(4, 0.34, 0.7),
   burst: shape(12, 0.14, 1.4),
+  flower: shape(6, 0.22, 0.8),
+  soft: shape(5, 0.1),
 }
 
 export type ShapeKind = keyof typeof PATHS
