@@ -1,17 +1,26 @@
 /* What each slide of the home page slideshow shows. Every picture is real output: the
-   old man is a GIF run through the Sprite Sheet Maker, the robot was recorded with the
-   3D Model to Sprite Sheet tool, and the palette and file sizes were measured from the
-   same frame. */
+   old man is a GIF run through the Sprite Sheet Maker, the runner was recorded with the
+   3D Model to Sprite Sheet tool (from the sample model, public/samples/runner.fbx), and
+   the palette and file sizes were measured from the old man's first frame. */
 import oldmanSrc from '../../assets/demo/oldman-sheet.webp'
 import oldmanInfo from '../../assets/demo/oldman.json'
-import robotSrc from '../../assets/demo/robot-8dir.webp'
+import runSrc from '../../assets/demo/runner-run.webp'
+import run8Src from '../../assets/demo/runner-8dir.webp'
+import pumpkinSrc from '../../assets/demo/pumpkin-sheet.png'
+import logoSrc from '../../assets/demo/logo-icon.webp'
+import tankSrc from '../../assets/demo/tank.webp'
 import SheetPlayer, { framePos, useFrame, type Sheet } from './SheetPlayer'
 
 const oldman: Sheet = { src: oldmanSrc, cols: oldmanInfo.cols, rows: oldmanInfo.rows, fw: oldmanInfo.frameWidth, fh: oldmanInfo.frameHeight }
-const robot: Sheet = { src: robotSrc, cols: 8, rows: 8, fw: 128, fh: 128 }
+/** 12 frames of the runner seen from her right side, so she runs to the right */
+const run: Sheet = { src: runSrc, cols: 12, rows: 1, fw: 288, fh: 288 }
+/** the same run from 8 directions, one row each */
+const run8: Sheet = { src: run8Src, cols: 12, rows: 8, fw: 112, fh: 112 }
+/** a 3 by 3 sheet with 8 frames */
+const pumpkin: Sheet = { src: pumpkinSrc, cols: 3, rows: 3, fw: 72, fh: 128 }
 const OLDMAN_FRAMES = Array.from({ length: oldmanInfo.frames }, (_, i) => i)
 const ORIGINAL_BG = oldmanInfo.background
-const row = (r: number) => Array.from({ length: 8 }, (_, i) => r * 8 + i)
+const count = (n: number, from = 0) => Array.from({ length: n }, (_, i) => from + i)
 const DIRS = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW']
 
 type V = { playing: boolean }
@@ -64,13 +73,19 @@ function SpriteMakerVisual({ playing }: V) {
 
 function ModelVisual({ playing }: V) {
   return (
-    <div className="grid h-full grid-cols-4 grid-rows-2 gap-1.5 p-4 sm:gap-2 sm:p-6">
-      {DIRS.map((d, r) => (
-        <div key={d} className="slide-cell relative flex items-center justify-center rounded-[14px]">
-          <SheetPlayer sheet={robot} frames={row(r)} playing={playing} ms={110} className="h-full max-h-full w-auto" label={r === 0 ? 'A robot walking, recorded from eight directions' : undefined} />
-          <span className="absolute left-2 top-1.5 text-[0.7rem] font-semibold">{d}</span>
-        </div>
-      ))}
+    <div className="grid h-full grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-center gap-3 p-4 sm:gap-6 sm:p-7">
+      <div className="slide-cell flex h-full items-center justify-center rounded-[22px]">
+        <SheetPlayer sheet={run} frames={count(12)} playing={playing} ms={42} className="h-[92%] w-auto" label="A 3D character running to the right, recorded as a sprite sheet" />
+      </div>
+      <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+        {DIRS.map((d, r) => (
+          <div key={d} className="slide-cell relative flex aspect-square items-center justify-center rounded-[12px]">
+            <SheetPlayer sheet={run8} frames={count(12, r * 12)} playing={playing} ms={42} className="h-full w-full" />
+            <span className="absolute left-1.5 top-1 text-[0.62rem] font-semibold">{d}</span>
+          </div>
+        ))}
+        <p className="col-span-4 mt-1 text-center text-xs font-medium text-bone-dim">Recorded from 8 directions</p>
+      </div>
     </div>
   )
 }
@@ -78,15 +93,19 @@ function ModelVisual({ playing }: V) {
 function CutterVisual({ playing }: V) {
   const i = useFrame(8, playing, 110)
   return (
-    <div className="grid h-full grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-4 p-5 sm:gap-8 sm:p-8">
-      <div className="relative mx-auto aspect-square w-full max-w-[19rem]">
-        <img src={robot.src} alt="A sprite sheet of 64 frames" className="absolute inset-0 h-full w-full" loading="lazy" />
-        <div className="slide-grid absolute inset-0" aria-hidden="true" />
-        <div className="slide-pick absolute left-0 top-0 h-[12.5%]" style={{ width: `${12.5}%`, transform: `translateX(${i * 100}%)` }} aria-hidden="true" />
+    <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 p-5 sm:gap-8 sm:p-8">
+      <div className="relative mx-auto h-full max-h-[22rem] w-auto" style={{ aspectRatio: '216 / 384' }}>
+        <img src={pumpkin.src} alt="A sprite sheet with eight frames of a dancing pumpkin skeleton" className="absolute inset-0 h-full w-full" loading="lazy" />
+        <div className="slide-grid slide-grid-3 absolute inset-0" aria-hidden="true" />
+        <div
+          className="slide-pick absolute left-0 top-0"
+          style={{ width: `${100 / 3}%`, height: `${100 / 3}%`, transform: `translate(${(i % 3) * 100}%, ${Math.floor(i / 3) * 100}%)` }}
+          aria-hidden="true"
+        />
       </div>
       <div className="flex flex-col items-center gap-3">
-        <div className="slide-cell w-full max-w-[11rem] rounded-[20px] p-2">
-          <SheetPlayer sheet={robot} frames={row(0)} playing={playing} ms={110} className="w-full" label="The first row played as an animation" />
+        <div className="slide-cell w-full max-w-[9.5rem] rounded-[20px] p-3">
+          <SheetPlayer sheet={pumpkin} frames={count(8)} playing={playing} ms={110} className="w-full" label="The frames played as an animation" />
         </div>
         <span className="text-sm font-semibold tabular-nums">Frame {i + 1} of 8</span>
       </div>
@@ -96,18 +115,37 @@ function CutterVisual({ playing }: V) {
 
 function IconsVisual(_: V) {
   const icons: [string, number, string][] = [
-    ['512', 132, 'rounded-[30%]'],
-    ['192', 100, 'rounded-full'],
-    ['180', 84, 'rounded-[22%]'],
-    ['96', 64, 'rounded-[30%]'],
-    ['48', 44, 'rounded-full'],
+    ['512', 156, 'rounded-[30%]'],
+    ['192', 120, 'rounded-full'],
+    ['180', 98, 'rounded-[22%]'],
+    ['96', 74, 'rounded-[30%]'],
+    ['48', 50, 'rounded-full'],
   ]
   return (
-    <div className="flex h-full flex-wrap items-end justify-center gap-4 p-6 sm:gap-6 sm:p-8" role="img" aria-label="One picture turned into app icons of several sizes and shapes">
+    <div className="flex h-full flex-wrap items-center justify-center gap-4 p-6 sm:gap-7 sm:p-8" role="img" aria-label="One logo turned into app icons of several sizes and shapes">
       {icons.map(([label, size, shape]) => (
         <div key={label} className="flex flex-col items-center gap-2" style={{ ['--icon' as string]: `${size}px` }}>
-          <OldmanStill className={`slide-icon ${shape}`} bg={ORIGINAL_BG} />
+          <img src={logoSrc} alt="" loading="lazy" className={`slide-icon object-cover ${shape}`} />
           <span className="text-xs font-semibold tabular-nums">{label} px</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ResizerVisual(_: V) {
+  const sizes: [number, string][] = [
+    [100, '1080 × 1080'],
+    [62, '512 × 512'],
+    [40, '256 × 256'],
+    [26, '128 × 128'],
+  ]
+  return (
+    <div className="flex h-full items-end justify-center gap-3 px-5 pb-8 pt-6 sm:gap-6 sm:px-8" role="img" aria-label="A tank picture resized to four sizes">
+      {sizes.map(([pct, label]) => (
+        <div key={label} className="flex min-w-0 flex-col items-center gap-2" style={{ width: `${pct * 0.36}%` }}>
+          <img src={tankSrc} alt="" loading="lazy" className="w-full" />
+          <span className="whitespace-nowrap text-[0.7rem] font-semibold tabular-nums sm:text-xs">{label}</span>
         </div>
       ))}
     </div>
@@ -160,8 +198,9 @@ function CompressVisual(_: V) {
 export const SLIDES: { slug: string; Visual: (p: V) => React.ReactNode; checker?: boolean }[] = [
   { slug: 'sprite-sheet-maker', Visual: SpriteMakerVisual, checker: true },
   { slug: 'model-to-sprite-sheet', Visual: ModelVisual },
-  { slug: 'sprite-sheet-cutter', Visual: CutterVisual },
+  { slug: 'sprite-sheet-cutter', Visual: CutterVisual, checker: true },
   { slug: 'app-icon-generator', Visual: IconsVisual },
+  { slug: 'image-resizer', Visual: ResizerVisual, checker: true },
   { slug: 'colour-palette-extractor', Visual: PaletteVisual, checker: true },
   { slug: 'image-compressor', Visual: CompressVisual },
 ]

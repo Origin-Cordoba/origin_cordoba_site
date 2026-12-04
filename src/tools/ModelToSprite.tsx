@@ -151,9 +151,9 @@ export default function ModelToSprite() {
   const trySample = async () => {
     setLoading(true)
     try {
-      const res = await fetch('/samples/robot.glb')
+      const res = await fetch('/samples/runner.fbx')
       const blob = await res.blob()
-      await open([new File([blob], 'robot.glb', { type: 'model/gltf-binary' })])
+      await open([new File([blob], 'runner.fbx', { type: 'application/octet-stream' })])
     } catch {
       setError('The sample could not be loaded. Check your connection and try again.')
       setLoading(false)
@@ -312,7 +312,7 @@ export default function ModelToSprite() {
                     Choose a model
                   </button>
                   <button type="button" className="btn btn-outline btn-sm" onClick={trySample} disabled={loading}>
-                    Try the sample robot
+                    Try the sample runner
                   </button>
                 </div>
               </div>

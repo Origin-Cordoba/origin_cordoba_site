@@ -480,8 +480,9 @@
     background-size: 12.5% 12.5%;
     opacity: 0.18; box-shadow: inset 0 0 0 1px var(--color-bone);
   }
-  .slide-pick { box-shadow: inset 0 0 0 2px var(--color-bone); border-radius: 6px; transition: transform 0.12s steps(1); }
-  .slide-icon { width: var(--icon); height: var(--icon); }
+  .slide-grid-3 { background-size: calc(100% / 3) calc(100% / 3); }
+  .slide-pick { box-shadow: inset 0 0 0 2px var(--color-bone); border-radius: 6px; }
+  .slide-icon { width: var(--icon); height: var(--icon); box-shadow: var(--lift); }
   .slide-swatch { background: var(--seg); }
   .slide-bar { background: var(--seg); }
   .slider-dot {

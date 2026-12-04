@@ -162,7 +162,7 @@ export const tools: Tool[] = [
     badge: 'New',
     widget: { kind: 'model-to-sprite' },
     steps: [
-      'Drop in a 3D model (GLB, glTF, FBX or OBJ) with its textures, or try the sample robot.',
+      'Drop in a 3D model (GLB, glTF, FBX or OBJ) with its textures, or try the sample runner.',
       'Pick an animation. Turn on "Walk on the spot" if the character moves forward, so it stays in the frame.',
       'Set up the camera and the light: pick a view and a light from the lists, or drag the preview and use the sliders. Add an outline or toon shading if you like, then choose 1, 4 or 8 directions, the frame size and frames per loop.',
       'Press Record. Check the loop at its real size on a game-like background, then download the sheet and the files for your engine.',
