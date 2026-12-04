@@ -5,15 +5,14 @@ const APP_URL = '/ssm-app/app.html'
 export default function SpriteSheetMaker() {
   return (
     <div>
-      <div className="card overflow-hidden">
-        <iframe
-          src={APP_URL}
-          title="Sprite Sheet Maker"
-          data-follow-theme
-          allow="clipboard-write"
-          className="block h-[calc(100dvh-var(--nav-h)-2rem)] min-h-[560px] w-full border-0 bg-ink"
-        />
-      </div>
+      {/* the tool draws its own panels, so the frame itself is invisible */}
+      <iframe
+        src={APP_URL}
+        title="Sprite Sheet Maker"
+        data-follow-theme
+        allow="clipboard-write"
+        className="block h-[calc(100dvh-var(--nav-h)-2rem)] min-h-[560px] w-full border-0 bg-transparent"
+      />
       <p className="mt-2 px-1 text-right text-sm">
         <a href={APP_URL} target="_blank" rel="noreferrer" className="link">Open in a new tab</a>
       </p>

@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import { ArrowUpRight, Menu, Search, X } from 'lucide-react'
+import { Link, NavLink } from 'react-router-dom'
+import { ArrowUpRight, Search } from 'lucide-react'
 import BrandMark from './BrandMark'
 import { SISTER, SITE_NAME } from '../site'
 import ThemeToggle from './ThemeToggle'
@@ -21,20 +20,11 @@ function GamesLink({ className }: { className: string }) {
   )
 }
 
-/** The floating glass bar at the top of every page. */
+/** The floating glass bar at the top of every page. On phones the links move to the
+    bottom bar (BottomNav). */
 export default function Nav() {
-  const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
   const { openPalette } = useUi()
   const mod = useModKey()
-
-  useEffect(() => setOpen(false), [pathname])
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-4 sm:px-6">
@@ -57,45 +47,20 @@ export default function Nav() {
           <button
             type="button"
             onClick={() => openPalette()}
-            className="hidden h-11 w-56 items-center gap-2.5 rounded-full bg-ink-raised pl-4 pr-2 text-left text-sm text-bone-dim transition-colors hover:text-bone lg:flex"
+            className="nav-search hidden h-11 w-56 items-center gap-2.5 rounded-full pl-4 pr-2 text-left text-sm text-bone-dim transition-colors hover:text-bone lg:flex"
             aria-label="Search tools and pages"
           >
             <Search className="h-4 w-4 flex-none" aria-hidden="true" />
             <span className="flex-1 truncate">Search</span>
             <kbd>{mod} K</kbd>
           </button>
-          <button type="button" onClick={() => openPalette()} className="icon-btn lg:hidden" aria-label="Search tools and pages">
+          <button type="button" onClick={() => openPalette()} className="icon-btn hidden md:inline-flex lg:hidden" aria-label="Search tools and pages">
             <Search className="h-5 w-5" aria-hidden="true" />
           </button>
           <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-controls="phone-menu"
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            className="icon-btn md:hidden"
-          >
-            {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-          </button>
         </div>
       </div>
 
-      {open && (
-        <nav id="phone-menu" aria-label="Menu" className="glass glass-strong fade-in mx-auto mt-2 max-w-[70rem] rounded-[28px] p-2 md:hidden">
-          {links.map((l) => (
-            <NavLink
-              key={l.to}
-              to={l.to}
-              onClick={() => setOpen(false)}
-              className="block rounded-full px-5 py-3.5 text-lg font-medium aria-[current=page]:bg-ink-raised"
-            >
-              {l.label}
-            </NavLink>
-          ))}
-          <GamesLink className="flex items-center gap-1.5 rounded-full px-5 py-3.5 text-lg font-medium" />
-        </nav>
-      )}
     </header>
   )
 }

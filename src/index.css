@@ -1,37 +1,39 @@
 @import "tailwindcss";
 
 /* Origin Córdoba design tokens. The same design as its sister site, Origin Thulium,
-   but black and white only: light mode is black on white, dark mode white on black.
+   but black and white only. Light mode is pure white and black with no greys: surfaces
+   are white with black outlines, and the filled parts (tonal lists, icon tiles, selected
+   options) are solid black with white on them. Dark mode is white on black.
    Token names (rust, teal...) are kept from the shared design so every tool and
-   component works unchanged; here they are all shades of grey.
+   component works unchanged.
    The embedded Sprite Sheet Maker (public/ssm-app/host.css) uses the same values. */
 @theme {
   --color-ink: #ffffff;
-  --color-ink-raised: #f4f4f4;
-  --color-ink-sunk: #ebebeb;
-  --color-ink-line: #e3e3e3;
-  --color-ink-line-strong: #c7c7c7;
-  --color-outline: #6b6b6b;
+  --color-ink-raised: #ffffff;
+  --color-ink-sunk: #ffffff;
+  --color-ink-line: #000000;
+  --color-ink-line-strong: #000000;
+  --color-outline: #000000;
   --color-field: #ffffff;
 
   --color-rust: #000000;
-  --color-rust-hover: #2b2b2b;
-  --color-rust-dim: #e8e8e8;
+  --color-rust-hover: #000000;
+  --color-rust-dim: #000000;
   --color-rust-glow: #000000;
-  --color-rust-on: #000000;
+  --color-rust-on: #ffffff;
 
-  --color-teal: #2b2b2b;
-  --color-teal-dim: #e8e8e8;
-  --color-teal-bright: #141414;
-  --color-teal-on: #000000;
+  --color-teal: #000000;
+  --color-teal-dim: #000000;
+  --color-teal-bright: #000000;
+  --color-teal-on: #ffffff;
 
-  --color-gold: #1f1f1f;
-  --color-gold-dim: #e8e8e8;
-  --color-gold-on: #000000;
+  --color-gold: #000000;
+  --color-gold-dim: #000000;
+  --color-gold-on: #ffffff;
 
-  --color-plum: #1f1f1f;
-  --color-plum-dim: #e8e8e8;
-  --color-plum-on: #000000;
+  --color-plum: #000000;
+  --color-plum-dim: #000000;
+  --color-plum-on: #ffffff;
 
   --color-bone: #000000;
   --color-bone-dim: #545454;
@@ -49,14 +51,21 @@
 }
 
 :root {
-  --glass: rgb(255 255 255 / 0.46);
-  --glass-strong: rgb(255 255 255 / 0.74);
-  --glass-line: rgb(255 255 255 / 0.9);
-  --glass-shine: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.3);
-  --hover: rgb(255 255 255 / 0.55);
-  --shadow: rgb(0 0 0 / 0.1);
-  --shape-1: #f4f4f4;
-  --shape-2: #f4f4f4;
+  /* glass: see-through white with a black edge */
+  --glass: rgb(255 255 255 / 0.55);
+  --glass-strong: rgb(255 255 255 / 0.72);
+  --glass-line: #000000;
+  --glass-shine: inset 0 0 0 0 transparent;
+  /* grouped lists (Android settings style): white segments with black edges */
+  --seg: #ffffff;
+  --seg-hover: #ffffff;
+  --seg-icon: #000000;
+  --seg-icon-on: #ffffff;
+  --hover: transparent;
+  --shadow: transparent;
+  --shape-1: #ffffff;
+  --shape-2: #ffffff;
+  --edge: 1.5px solid #000000;
   color-scheme: light;
 }
 
@@ -96,6 +105,10 @@
   --glass-strong: rgb(30 30 30 / 0.82);
   --glass-line: rgb(255 255 255 / 0.12);
   --glass-shine: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --seg: #141414;
+  --seg-hover: #1e1e1e;
+  --seg-icon: #2a2a2a;
+  --seg-icon-on: #ffffff;
   --hover: rgb(255 255 255 / 0.07);
   --shadow: rgb(0 0 0 / 0.6);
   --shape-1: #0f0f0f;
@@ -174,10 +187,13 @@
   .band { background: transparent; }
 
   /* ------------------------------------------------------------ type */
-  .display { font-size: clamp(2.75rem, 1.4rem + 5.2vw, 5.75rem); line-height: 0.98; font-weight: 580; letter-spacing: -0.04em; }
-  .title { font-size: clamp(2.5rem, 1.5rem + 3.8vw, 4.5rem); line-height: 1; font-weight: 580; letter-spacing: -0.035em; }
-  .heading { font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem); line-height: 1.04; font-weight: 580; letter-spacing: -0.03em; }
-  .subheading { font-size: 1.75rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; }
+  .display { font-size: clamp(3rem, 1.5rem + 5.6vw, 6.25rem); line-height: 1; font-weight: 450; letter-spacing: -0.05em; }
+  .title { font-size: clamp(2.5rem, 1.5rem + 3.8vw, 4.5rem); line-height: 1.02; font-weight: 460; letter-spacing: -0.045em; }
+  .heading { font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem); line-height: 1.06; font-weight: 470; letter-spacing: -0.035em; }
+  .subheading { font-size: 1.75rem; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; }
+  /* small section labels, like "Categories" in Android's Files app */
+  .label-lg { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.005em; color: var(--color-bone); }
+  .statement { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.4rem); line-height: 1.12; font-weight: 450; letter-spacing: -0.035em; }
   .lead { font-size: 1.2rem; line-height: 1.55; color: var(--color-bone-dim); }
   .body { color: var(--color-bone-dim); line-height: 1.65; }
   .eyebrow-count { font-family: var(--font-body); font-weight: 500; font-size: 0.8em; color: var(--color-bone-dim); }
@@ -376,31 +392,130 @@
     animation: toast-in 0.4s var(--ease-spring);
   }
 
-  /* ------------------------------------------------------------ tool rows
-     One row per tool inside a tonal list. Hovering or focusing a row shows a glass
-     card with what the tool takes and gives. */
-  .tool-list {
-    display: flex; flex-direction: column; gap: 2px;
-    border-radius: 32px; padding: 10px;
-    background: var(--accent-dim); color: var(--accent-on);
-  }
-  .tool-row {
+  /* ------------------------------------------------------------ grouped lists
+     Android settings style: one rounded group, with small corners and thin gaps between
+     its rows. Hovering or focusing a row shows a glass card with what the tool takes and
+     gives, and the row's corners round off. */
+  .tool-list { display: flex; flex-direction: column; gap: 3px; }
+  .tool-row, .seg-row {
     position: relative;
     display: flex; align-items: center; gap: 1rem;
-    padding: 0.75rem 1rem 0.75rem 0.75rem;
-    border-radius: 24px;
-    transition: background-color 0.25s ease, border-radius 0.4s var(--ease-shape);
+    padding: 1rem 1.15rem 1rem 1rem;
+    background: var(--seg);
+    border-radius: 6px;
+    transition: background-color 0.25s ease, border-radius 0.45s var(--ease-shape);
   }
-  .tool-row:hover, .tool-row:focus-within { background: var(--hover); border-radius: 2.25rem; z-index: 6; }
-  .tool-row .row-icon {
+  :is(.tool-list, .seg-group) > :first-child { border-top-left-radius: 28px; border-top-right-radius: 28px; }
+  :is(.tool-list, .seg-group) > :last-child { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
+  .tool-row:hover, .tool-row:focus-within { background: var(--seg-hover); border-radius: 22px; z-index: 6; }
+  .tool-row .row-icon, .row-icon {
     flex: none; width: 3rem; height: 3rem; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: var(--color-ink); color: var(--color-bone);
-    transition: border-radius 0.4s var(--ease-shape), transform 0.45s var(--ease-spring);
+    background: var(--seg-icon); color: var(--seg-icon-on);
+    transition: border-radius 0.45s var(--ease-shape), transform 0.5s var(--ease-spring);
   }
-    .tool-row:hover .row-icon, .tool-row:focus-within .row-icon { border-radius: 16px; transform: rotate(-8deg) scale(1.06); }
-  .tool-row .row-arrow { flex: none; transition: transform 0.45s var(--ease-spring); }
-  .tool-row:hover .row-arrow, .tool-row:focus-within .row-arrow { transform: translateX(6px); }
+  .tool-row:hover .row-icon, .tool-row:focus-within .row-icon { border-radius: 16px; transform: rotate(-8deg); }
+  .tool-row .row-arrow { flex: none; color: var(--color-bone-dim); transition: transform 0.45s var(--ease-spring); }
+  .tool-row:hover .row-arrow, .tool-row:focus-within .row-arrow { transform: translateX(4px); color: var(--color-bone); }
+  .tool-row-more { padding-block: 1.15rem; padding-left: 1.4rem; }
+  .row-badge {
+    border-radius: 999px; padding: 0.1rem 0.55rem;
+    font-size: 0.7rem; font-weight: 600; line-height: 1.5;
+    background: var(--color-bone); color: var(--color-ink);
+  }
+  .seg { background: var(--seg); }
+  .seg-group { display: flex; flex-direction: column; gap: 3px; }
+
+  /* category tiles, like the Files app */
+  .cat-tile {
+    display: flex; flex-direction: column; min-height: 9.5rem; height: 100%;
+    padding: 1.4rem 1.4rem 1.25rem; border-radius: 28px;
+    background: var(--seg); color: var(--color-bone);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cat-tile svg { transition: transform 0.5s var(--ease-spring); }
+    .cat-tile:hover svg { transform: rotate(-10deg) scale(1.12); }
+  }
+
+  /* a big card with a picture and a caption under it (Pixel's featured collections) */
+  .feature-card, .slide {
+    overflow: hidden; border-radius: 32px;
+    background: var(--seg); color: var(--color-bone);
+  }
+
+  /* suggestion chips under the search box */
+  .chip-link {
+    display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0.45rem 1.1rem;
+    border-radius: 999px; background: var(--seg); font-size: 0.9rem; font-weight: 500;
+    transition: border-radius 0.4s var(--ease-shape), background-color 0.2s ease, color 0.2s ease;
+  }
+  .chip-link:hover { border-radius: 12px; background: var(--color-bone); color: var(--color-ink); }
+
+  .search-pill { transition: box-shadow 0.2s ease; }
+  .search-pill:focus-within { box-shadow: 0 0 0 2px var(--color-bone); }
+  .nav-search { background: var(--seg); }
+
+  /* ------------------------------------------------------------ the slideshow */
+  .slide { transition: transform 0.75s var(--ease-out); transform-origin: left center; }
+  .slide[data-active='false'] { transform: scale(0.94); cursor: pointer; }
+  .slide-media { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 26px; margin: 6px 6px 0; background: var(--color-ink); }
+  @media (max-width: 640px) { .slide-media { aspect-ratio: 4 / 3; } }
+  .slide-cell { background: var(--seg); }
+  .slide-strip > span { background-color: var(--color-ink); outline: 1.5px solid transparent; outline-offset: -1.5px; }
+  .slide-strip > span[data-on='true'] { outline-color: var(--color-bone); }
+  .slide-grid {
+    background-image:
+      linear-gradient(to right, var(--color-bone) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-bone) 1px, transparent 1px);
+    background-size: 12.5% 12.5%;
+    outline: 1px solid var(--color-bone); outline-offset: -1px;
+  }
+  .slide-pick { outline: 2.5px solid var(--color-bone); outline-offset: -1px; border-radius: 3px; transition: transform 0.12s steps(1); }
+  .slide-icon { width: var(--icon); height: var(--icon); }
+  .slide-swatch { background: var(--seg); }
+  .slide-bar { background: var(--seg); }
+  .slider-dot {
+    position: relative; overflow: hidden; height: 0.6rem; width: 0.6rem; border-radius: 999px;
+    background: var(--color-outline); opacity: 0.5;
+    transition: width 0.45s var(--ease-shape), opacity 0.2s ease;
+  }
+  .slider-dot[aria-current='true'] { width: 2.75rem; opacity: 1; background: var(--seg); }
+  .slider-dot-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--color-bone); transform-origin: left; animation: dot-fill linear both; }
+  .slider-dot-fill[data-paused='true'] { animation: none; transform: scaleX(1); }
+
+  /* a glass bubble that follows the mouse over the slideshow */
+  .cursor-bubble {
+    position: absolute; left: 0; top: 0; z-index: 10; pointer-events: none;
+    width: 5.25rem; height: 5.25rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem; font-weight: 600; color: var(--color-bone);
+    transform: scale(0); transition: width 0.3s var(--ease-shape), height 0.3s var(--ease-shape);
+  }
+  .cursor-bubble[data-mode='link'] { width: 4.25rem; height: 4.25rem; }
+  @media (hover: hover) and (pointer: fine) { .slider-view { cursor: none; } .slider-view a, .slider-view button { cursor: none; } }
+  @media not ((hover: hover) and (pointer: fine)) { .cursor-bubble { display: none; } }
+
+  /* the typed title */
+  .js .type-pending { visibility: hidden; }
+  .type-caret {
+    display: inline-block; width: 0.06em; height: 0.82em; margin-left: 0.06em; margin-right: -0.12em; vertical-align: -0.06em;
+    background: var(--color-bone); animation: caret 1s steps(1) infinite;
+  }
+
+  /* words that fill in as they scroll up: outlines first, then solid */
+  .word { color: transparent; -webkit-text-stroke: 1px var(--color-bone); transition: color 0.35s ease; }
+  .word.word-on { color: var(--color-bone); }
+
+  /* the phone bar at the bottom */
+  .bottom-nav {
+    position: fixed; left: 0.75rem; right: 0.75rem; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 55;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.5rem 0.25rem; border-radius: 30px;
+  }
+  .bottom-item { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 0.72rem; font-weight: 500; color: var(--color-bone); }
+  .bottom-pill { display: flex; height: 2rem; width: 3.5rem; align-items: center; justify-content: center; border-radius: 999px; transition: background-color 0.3s ease, width 0.35s var(--ease-shape); }
+  .bottom-item[aria-current='page'] .bottom-pill { background: var(--color-bone); color: var(--color-ink); }
+
   .tool-tip {
     position: absolute; right: 0.75rem; top: calc(100% + 4px); z-index: 7;
     width: min(21rem, calc(100vw - 3rem));
@@ -419,36 +534,41 @@
   @media (hover: none) { .tool-tip { display: none; } }
 
   /* numbered steps */
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; counter-reset: step; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; counter-reset: step; }
   .steps > li {
     display: flex; gap: 1.1rem; align-items: flex-start;
-    background: var(--color-ink-raised); border-radius: 28px;
+    background: var(--seg); border-radius: 6px;
     padding: 1.2rem 1.5rem 1.2rem 1.25rem;
     font-size: 1.05rem; line-height: 1.55; color: var(--color-bone);
   }
+  .steps > li:first-child { border-top-left-radius: 28px; border-top-right-radius: 28px; }
+  .steps > li:last-child { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
   .steps > li::before {
     counter-increment: step; content: counter(step);
     flex: none; width: 2.5rem; height: 2.5rem; margin-top: -0.35rem;
     border-radius: 999px; display: flex; align-items: center; justify-content: center;
-    background: var(--color-rust-dim); color: var(--color-rust-on); font-weight: 650;
+    background: var(--seg-icon); color: var(--seg-icon-on); font-weight: 600;
   }
 
   /* questions that open and close */
-  .faq { border-bottom: 1px solid var(--color-ink-line); }
+  .faq { background: var(--seg); border-radius: 6px; transition: border-radius 0.45s var(--ease-shape); }
+  .faq + .faq { margin-top: 3px; }
+  .faq:first-child { border-top-left-radius: 28px; border-top-right-radius: 28px; }
+  .faq:last-child { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
   .faq summary {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    padding: 1.35rem 0.25rem; cursor: pointer; list-style: none;
-    font-size: 1.15rem; font-weight: 600; color: var(--color-bone);
+    padding: 1.2rem 1.25rem 1.2rem 1.5rem; cursor: pointer; list-style: none;
+    font-size: 1.1rem; font-weight: 500; color: var(--color-bone);
   }
   .faq summary::-webkit-details-marker { display: none; }
   .faq .faq-icon {
     flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
-    background: var(--color-ink-raised);
+    background: var(--seg-icon); color: var(--seg-icon-on);
     transition: transform 0.45s var(--ease-spring), border-radius 0.4s var(--ease-shape), background-color 0.3s ease;
   }
-  .faq[open] .faq-icon { transform: rotate(45deg); border-radius: 14px; background: var(--color-rust-dim); color: var(--color-rust-on); }
-  .faq p { margin: 0 0.25rem 1.5rem; color: var(--color-bone-dim); line-height: 1.65; max-width: 42rem; }
+  .faq[open] .faq-icon { transform: rotate(45deg); border-radius: 14px; }
+  .faq p { margin: 0 1.5rem 1.4rem; color: var(--color-bone-dim); line-height: 1.65; max-width: 42rem; }
 
   /* the floating navigation */
   .nav-bar { height: 4rem; border-radius: 999px; }
@@ -470,6 +590,8 @@
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes sprite-walk { to { background-position: 100% 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes dot-fill { from { transform: scaleX(0); } }
+@keyframes caret { 50% { opacity: 0; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .page-enter { animation: page-in 0.35s var(--ease-out); }
@@ -498,3 +620,43 @@
 /* theme-specific elements */
 :root:not([data-theme='dark']) .only-dark,
 :root[data-theme='dark'] .only-light { display: none; }
+
+/* ------------------------------------------------------------ light mode: black and white
+   With every surface white, the edges do the work a grey fill did: white surfaces get a
+   black outline (drawn inside, so nothing moves), filled parts are black. Not layered, so
+   it wins over the shared styles and utilities; focus rings are left alone. */
+:root:not([data-theme='dark']) {
+  :is(.card, .tile, .chip, .btn-secondary, .icon-btn, .steps > li, .skeleton,
+      .tool-row, .seg, .faq, .cat-tile, .feature-card, .slide, .slide-cell, .slide-swatch, .slide-bar, .chip-link, .nav-search,
+      .bg-ink-raised, .bg-ink-sunk, .bg-ink-line-strong, .hover-card:hover,
+      [class*='hover:bg-ink-raised']:hover, [class*='hover:bg-ink-sunk']:hover):not(:focus-visible) {
+    outline: var(--edge);
+    outline-offset: -1.5px;
+  }
+  .bg-ink-line-strong { background-color: #ffffff; }
+  .icon-tile, .tone, .tool-list { outline: none; }
+  /* a hovered row's edge thickens */
+  :is(.tool-row, .cat-tile, .chip-link):hover:not(:focus-visible) { outline-width: 2.5px; outline-offset: -2.5px; }
+  .chip-link:hover { outline-color: #000000; }
+  .slide-media { outline: var(--edge); outline-offset: -1.5px; }
+  .tool-tip { outline: var(--edge); outline-offset: -1.5px; }
+
+  /* plain hovers that used a grey wash: underline or outline instead */
+  .nav-link:hover, .btn-ghost:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+  .pill:hover:not([aria-pressed='true']):not([aria-current='page']) { outline: var(--edge); outline-offset: -1.5px; }
+
+  .field:focus { box-shadow: 0 0 0 1.5px #000000; }
+  select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+  .dropzone[data-over='true'] { background: #ffffff; border-style: solid; }
+  ::selection { background: #000000; color: #ffffff; }
+
+  /* see-through areas: fine black dots on white instead of a grey checkerboard */
+  .checker {
+    background-color: #ffffff;
+    background-image: radial-gradient(#000000 0.8px, transparent 1px);
+    background-size: 12px 12px;
+  }
+}
+
+/* the select arrow in dark mode */
+:root[data-theme='dark'] select.field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }

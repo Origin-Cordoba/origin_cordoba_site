@@ -1,6 +1,9 @@
-/* The tool inside the Origin Thulium website: the site's palette, type and rounder
-   corners. Loaded after style.css, so only the design tokens and a few details change.
-   Light uses the site's warm tonal colours; dark is black and white only. */
+/* The Sprite Sheet Maker inside Origin Córdoba. Loaded after style.css, so only the look
+   changes, never how the tool works (style.css and app.js come from the spritegen
+   project and are replaced on export; keep site changes in this file).
+   The tool is laid out like the site's other big tools: a settings panel and a preview
+   panel side by side, as rounded panels with a gap between them, grouped controls,
+   pill buttons and the site's type. Light is pure white and black; dark is white on black. */
 
 @font-face {
   font-family: "Google Sans Flex";
@@ -11,27 +14,32 @@
 
 :root, :root[data-theme="light"] {
   --paper: #ffffff;
-  --surface: #f4f4f4;
-  --table: #ebebeb;
+  --surface: #ffffff;
+  --table: #ffffff;
   --ink: #000000;
   --muted: #545454;
-  --line: #e3e3e3;
-  --line-strong: #c7c7c7;
+  --line: #000000;
+  --line-soft: #000000;
+  --line-strong: #000000;
   --accent: #000000;
-  --accent-hover: #2b2b2b;
-  --accent-soft: #e8e8e8;
+  --accent-hover: #000000;
+  --accent-soft: #ffffff;
   --on-accent: #ffffff;
-  --amber: #2b2b2b;
-  --danger: #a3322a;
-  --danger-soft: #ffdad6;
-  --warn-soft: #ebebeb;
+  --amber: #000000;
+  --danger: #000000;
+  --danger-soft: #ffffff;
+  --warn-soft: #ffffff;
   --warn-ink: #000000;
   --chk1: #ffffff;
-  --chk2: #ebebeb;
+  --chk2: #ffffff;
   --film: #000000;
   --film-hole: #ffffff;
-  --focus: 0 0 0 3px rgba(154, 69, 32, .35);
-  --radius: 16px;
+  --panel: #ffffff;
+  --panel-edge: 1.5px solid #000000;
+  --well: #ffffff;
+  --well-edge: 1.5px solid #000000;
+  --focus: 0 0 0 2px #000000;
+  --radius: 20px;
   --display: "Google Sans Flex", "Segoe UI", system-ui, sans-serif;
   --text: "Google Sans Flex", "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme: light;
@@ -40,16 +48,17 @@
 :root[data-theme="dark"] {
   --paper: #000000;
   --surface: #141414;
-  --table: #1c1c1c;
+  --table: #0a0a0a;
   --ink: #ffffff;
   --muted: #a3a3a3;
   --line: #262626;
+  --line-soft: #262626;
   --line-strong: #3a3a3a;
   --accent: #ffffff;
   --accent-hover: #d4d4d4;
   --accent-soft: #262626;
   --on-accent: #000000;
-  --amber: #d4d4d4;
+  --amber: #ffffff;
   --danger: #f2b8b5;
   --danger-soft: #2a1a19;
   --warn-soft: #262626;
@@ -58,17 +67,105 @@
   --chk2: #141414;
   --film: #000000;
   --film-hole: #1c1c1c;
-  --focus: 0 0 0 3px rgba(255, 255, 255, .45);
+  --panel: #141414;
+  --panel-edge: 0 solid transparent;
+  --well: #1e1e1e;
+  --well-edge: 0 solid transparent;
+  --focus: 0 0 0 2px rgba(255, 255, 255, .6);
   color-scheme: dark;
 }
 
-body { font-variation-settings: "ROND" 0; }
-h1, h2, h3, .brand-name, .drop-title { font-weight: 600; letter-spacing: -.01em; }
+body { font-variation-settings: "ROND" 0; font-size: 15px; background: transparent; }
+h1, h2, h3, .brand-name, .drop-title { font-family: var(--display); font-weight: 500; letter-spacing: -.015em; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
-/* rounder, Material 3 style controls */
-button, .btn, select, input[type="text"], input[type="number"] { border-radius: 999px; }
-.drop, .sub, .panel, .card { border-radius: 24px; }
-.chips span { border-radius: 999px; }
+/* ------------------------------------------------------------ two panels with a gap */
+.layout { gap: 12px; grid-template-columns: minmax(320px, 370px) minmax(0, 1fr); padding: 0; }
+.panel, .stage { background: var(--panel); border: var(--panel-edge); border-radius: 28px; }
+.panel { border-right: var(--panel-edge); padding: 22px 22px 0; }
+.stage { padding: 24px 28px 36px; }
+
+/* steps read as sections, without rules between them */
+.step + .step { border-top: 0; padding-top: 8px; }
+.step h2 { font-size: 1.1rem; }
+.num { background: var(--ink); color: var(--paper); font-weight: 500; font-size: .85rem; }
+:root[data-theme="dark"] .num { background: #2a2a2a; color: #fff; }
+
+/* ------------------------------------------------------------ controls */
+button, .btn { border-radius: 999px; font-weight: 500; transition: border-radius .4s cubic-bezier(.3,.7,.2,1), background-color .2s, color .2s; }
+button:hover:not(:disabled), .btn:hover { border-radius: 14px; }
+.primary { padding: 11px 20px; }
+.ghost { border: 1.5px solid var(--line-strong); background: transparent; }
+:root[data-theme="dark"] .ghost { border-width: 1px; }
+.ghost:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
+.link { color: var(--ink); font-weight: 500; text-decoration-thickness: 1px; }
+a { color: var(--ink); }
+
+input[type="number"], input[type="text"], select {
+  border-radius: 16px; padding: 9px 14px; background: var(--paper); border: 1.5px solid var(--line-strong);
+}
+:root[data-theme="dark"] input[type="number"], :root[data-theme="dark"] input[type="text"], :root[data-theme="dark"] select { background: #0a0a0a; border-width: 1px; }
+select { border-radius: 999px; }
+.stepper { grid-template-columns: 44px 1fr 44px; max-width: 210px; }
+.stepper input { border-radius: 999px; font-weight: 500; }
+.stepper button { height: 44px; }
+
+/* segmented choices: one pill, the chosen part filled */
+.seg { border: 1.5px solid var(--line-strong); border-radius: 999px; padding: 3px; gap: 2px; background: transparent; }
+:root[data-theme="dark"] .seg { border-width: 1px; }
+.seg span { border-left: 0; border-radius: 999px; padding: 7px 4px; font-weight: 500; transition: background-color .2s, color .2s; }
+.seg input:checked + span { background: var(--ink); color: var(--paper); }
+.sub .seg { background: transparent; }
+
+/* options that belong to the choice above them: a rounded well */
+.sub { border-left: 0; border-radius: 20px; background: var(--well); border: var(--well-edge); padding: 14px 16px 16px; }
+.chips span { border-width: 1.5px; font-weight: 500; }
+.chips input:checked + span { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.choices span { border-radius: 20px; border-width: 1.5px; }
+.choices input:checked + span { border-color: var(--ink); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--ink); }
+
+.drop { border-radius: 24px; border: 2px dashed var(--line-strong); background: transparent; padding: 30px 18px; }
+.drop:hover, .drop.over { border-style: solid; border-color: var(--ink); background: transparent; border-radius: 32px; }
+.drop-title { font-size: 1.1rem; }
+.clip-loop { border-left: 0; border-radius: 16px; background: var(--well); border: var(--well-edge); padding: 10px 14px; }
+#clipThumb { border-radius: 14px; }
+
+.adv { border-top: 0; margin-top: 4px; border-radius: 20px; background: var(--well); border: var(--well-edge); padding: 0 16px; }
+.adv > summary { font-weight: 500; }
+.group + .group { border-top: 0; }
+
+/* the Create button stays at the bottom of the panel */
+.create { background: var(--panel); border-top: 0; margin: 0 -22px; padding: 14px 22px 18px; border-radius: 0 0 28px 28px; }
+.create .primary { padding: 14px; font-size: 1rem; }
+.create-note.confirm { border-radius: 14px; border: var(--well-edge); }
+
+/* ------------------------------------------------------------ preview */
+.welcome h1 { font-weight: 450; letter-spacing: -.04em; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.05; }
+.strip { border-radius: 16px; }
+.frame { border-radius: 22px; border: 1.5px solid var(--line); }
+:root[data-theme="dark"] .frame { border-width: 1px; }
+.toolbar { border-radius: 22px 22px 0 0; border-width: 1.5px; }
+.workspace { border-width: 1.5px; border-radius: 0 0 22px 22px; }
+:root[data-theme="dark"] .toolbar, :root[data-theme="dark"] .workspace { border-width: 1px; }
+.anim-box { border-radius: 16px; }
+.pickbar { border-radius: 999px; border: var(--well-edge); padding: 8px 8px 8px 18px; }
+.notices li { border-radius: 16px; border: var(--well-edge); }
+.pill { border-radius: 999px; }
+.tool { border-radius: 999px; }
+.tool[aria-pressed="true"], .toggle[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.help { border-radius: 28px; border: var(--panel-edge); }
+.dl-list li { border-top: 1px solid var(--line-soft); }
+.dl-list a .ico { color: var(--ink); }
+.toast { border-radius: 999px; }
+
+/* see-through areas: fine dots on white in light mode instead of a grey checkerboard */
+:root:not([data-theme="dark"]) :is(.checker, .strip.demo span, .thumb .cell) {
+  background: #ffffff radial-gradient(#000000 0.8px, transparent 1px) 0 0 / 10px 10px;
+}
+:root:not([data-theme="dark"]) .thumb { color: #ffffff; }
+:root:not([data-theme="dark"]) .bd[data-bd="checker"] { background: #ffffff radial-gradient(#000000 0.8px, transparent 1px) 0 0 / 5px 5px; box-shadow: inset 0 0 0 1px #000; }
 
 /* the website already has a header; the help link sits beside the first step */
 .step h2 .help-link { margin-left: auto; font-family: var(--text); font-size: .88rem; font-weight: 500; }
@@ -78,7 +175,20 @@ body { height: 100vh; }
 .boot-note {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30;
   max-width: min(92vw, 560px); padding: 12px 20px; border-radius: 999px; text-align: center;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, .18); font-size: .9rem;
+  background: var(--panel); color: var(--ink); border: 1.5px solid var(--line-strong); font-size: .9rem;
 }
 .boot-note[hidden] { display: none; }
+
+/* phones and narrow windows: the panels stack */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .panel { border-right: var(--panel-edge); border-bottom: var(--panel-edge); padding: 18px 16px 0; }
+  .create { margin: 0 -16px; padding: 12px 16px 14px; }
+  .stage { padding: 20px 16px 28px; }
+}
+
+/* advice boxes: rounded wells, no coloured side bar */
+.tip { border-left: 0; background: var(--well); border: var(--well-edge); padding: 10px 14px; }
+.tipcard { background: var(--well); border: var(--well-edge); padding: 12px 10px 12px 16px; }
+.popover { border-radius: 24px; border: var(--panel-edge); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+:root[data-theme="dark"] .popover { border: 1px solid var(--line); }

@@ -11,8 +11,6 @@ import ToolList from '../components/ToolRow'
 import ToolWidget from '../tools'
 import NotFound from './NotFound'
 
-const featureTones = ['accent-rust', 'accent-teal', 'accent-gold', 'accent-plum']
-
 /** One page per tool: the tool itself first, then how to use it, questions and related tools. */
 export default function ToolPage() {
   const { slug } = useParams()
@@ -76,10 +74,10 @@ export default function ToolPage() {
           <section aria-labelledby="features-heading" className="pt-16 sm:pt-24">
             <h2 id="features-heading" className="heading">What you get</h2>
             <dl className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {tool.features.map(([name, text], i) => (
-                <div key={name} className={`tone rounded-[32px] p-7 ${featureTones[i % featureTones.length]}`}>
-                  <dt className="text-xl font-semibold">{name}</dt>
-                  <dd className="mt-2 leading-relaxed opacity-85">{text}</dd>
+              {tool.features.map(([name, text]) => (
+                <div key={name} className="cat-tile min-h-0">
+                  <dt className="text-xl font-medium tracking-tight">{name}</dt>
+                  <dd className="body mt-2">{text}</dd>
                 </div>
               ))}
             </dl>

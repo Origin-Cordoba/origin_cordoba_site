@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Lock } from 'lucide-react'
+import { ChevronRight, Lock } from 'lucide-react'
 import type { Tool } from '../data/tools'
-import FavouriteButton from './FavouriteButton'
 
-/** One tool in a tonal list: icon, name, one line and a favourite star. Hovering or
-    focusing it opens a glass card with what the tool takes and gives. */
-export function ToolRow({ tool, as: H = 'h3', showFavourite = true }: { tool: Tool; as?: 'h2' | 'h3' | 'h4'; showFavourite?: boolean }) {
+/** One tool in a grouped list (Android settings style): icon, name and one line.
+    Hovering or focusing it opens a glass card with what the tool takes and gives. */
+export function ToolRow({ tool, as: H = 'h3' }: { tool: Tool; as?: 'h2' | 'h3' | 'h4' }) {
   const Icon = tool.icon
   return (
     <li className="tool-row">
@@ -13,14 +12,13 @@ export function ToolRow({ tool, as: H = 'h3', showFavourite = true }: { tool: To
         <Icon className="h-[22px] w-[22px]" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <H className="flex flex-wrap items-center gap-x-2 text-[1.05rem] font-semibold leading-snug text-current">
+        <H className="flex flex-wrap items-center gap-x-2 text-[1.05rem] font-medium leading-snug text-current">
           <Link to={`/tools/${tool.slug}`} className="stretched-link">{tool.name}</Link>
-          {tool.badge && <span className="rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[0.7rem] font-semibold text-[var(--color-bone)]">{tool.badge}</span>}
+          {tool.badge && <span className="row-badge">{tool.badge}</span>}
         </H>
-        <p className="mt-0.5 text-sm leading-snug opacity-80">{tool.short}</p>
+        <p className="mt-0.5 text-sm leading-snug text-bone-dim">{tool.short}</p>
       </div>
-      {showFavourite && <FavouriteButton slug={tool.slug} name={tool.name} className="above-link -my-1 hidden sm:inline-flex" />}
-      <ArrowRight className="row-arrow h-5 w-5" aria-hidden="true" />
+      <ChevronRight className="row-arrow h-5 w-5" aria-hidden="true" />
       <div className="tool-tip glass glass-strong" aria-hidden="true">
         <p className="text-[0.95rem]">{tool.peek}</p>
         <dl className="mt-3 grid grid-cols-[2.25rem_1fr] gap-x-2 gap-y-1.5 text-[0.82rem]">
@@ -38,13 +36,31 @@ export function ToolRow({ tool, as: H = 'h3', showFavourite = true }: { tool: To
   )
 }
 
-/** A tonal list of tools. `accent` picks the category colour. */
-export default function ToolList({ tools, accent, as, className = '' }: { tools: Tool[]; accent: string; as?: 'h2' | 'h3' | 'h4'; className?: string }) {
+/** A grouped list of tools: rounded at the top and bottom, small corners between.
+    `more` adds a last row linking to the rest. `accent` is kept for older callers. */
+export default function ToolList({
+  tools,
+  as,
+  more,
+  className = '',
+}: {
+  tools: Tool[]
+  accent?: string
+  as?: 'h2' | 'h3' | 'h4'
+  more?: { to: string; label: string }
+  className?: string
+}) {
   return (
-    <ul className={`tool-list accent-${accent} ${className}`}>
+    <ul className={`tool-list ${className}`}>
       {tools.map((t) => (
         <ToolRow key={t.slug} tool={t} as={as} />
       ))}
+      {more && (
+        <li className="tool-row tool-row-more">
+          <Link to={more.to} className="stretched-link flex-1 text-[0.95rem] font-medium">{more.label}</Link>
+          <ChevronRight className="row-arrow h-5 w-5" aria-hidden="true" />
+        </li>
+      )}
     </ul>
   )
 }

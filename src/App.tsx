@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import Nav from './components/Nav'
+import BottomNav from './components/BottomNav'
 import Footer from './components/Footer'
 import CommandPalette from './components/CommandPalette'
 import RouteEffects from './components/RouteEffects'
 import { UiProvider } from './components/ui'
-import { BackdropShapes } from './components/Shape'
 import Home from './pages/Home'
 import About from './pages/About'
 import Privacy from './pages/Privacy'
@@ -24,8 +24,7 @@ export default function App() {
 
   return (
     <UiProvider>
-      <div className="relative isolate flex min-h-screen flex-col overflow-x-clip bg-ink font-body">
-        <BackdropShapes />
+      <div className="relative isolate flex min-h-screen flex-col overflow-x-clip bg-ink pb-24 font-body md:pb-0">
         <a
           href="#main"
           className="sr-only z-[60] rounded-full bg-rust px-5 py-2.5 text-bone-fixed focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
@@ -46,6 +45,7 @@ export default function App() {
           </Routes>
         </main>
         <Footer />
+        <BottomNav />
         <CommandPalette />
       </div>
     </UiProvider>

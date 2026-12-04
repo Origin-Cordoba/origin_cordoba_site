@@ -6,7 +6,7 @@ import { categoryOf, tools } from '../data/tools'
 
 /** Search box with instant results under it. Enter opens the highlighted tool, or the
     library filtered by the words typed when nothing is highlighted. */
-export default function ToolSearch({ autoFocus = false }: { autoFocus?: boolean }) {
+export default function ToolSearch({ autoFocus = false, glass = false }: { autoFocus?: boolean; glass?: boolean }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -38,7 +38,7 @@ export default function ToolSearch({ autoFocus = false }: { autoFocus?: boolean 
         }}
       >
         <label htmlFor={`${id}-q`} className="sr-only">Search the tools</label>
-        <div className="flex h-[4.25rem] items-center gap-3 rounded-full bg-ink-raised py-2 pl-6 pr-2 transition-shadow focus-within:shadow-[0_0_0_3px_var(--color-rust)]">
+        <div className={`search-pill flex h-[4.25rem] items-center gap-3 rounded-full py-2 pl-6 pr-2 ${glass ? 'glass glass-strong' : 'bg-ink-raised'}`}>
           <Search className="h-[22px] w-[22px] flex-none text-bone-dim" aria-hidden="true" />
           <input
             id={`${id}-q`}
