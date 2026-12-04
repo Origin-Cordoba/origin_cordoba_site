@@ -8,9 +8,11 @@
     "build": "tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
-    "sync-games": "node scripts/sync-sister.mjs"
+    "sync-games": "node scripts/sync-sister.mjs",
+    "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "gifenc": "^1.0.3",
     "lucide-react": "1.68.0",
     "react": "^19.2.7",

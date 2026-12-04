@@ -1,6 +1,7 @@
 /* The tools slideshow on the home page: an endless loop, the current tool in the middle
    with its neighbours peeking in on both sides (so the last one sits before the first).
-   Drag or swipe it, use the arrows or the keyboard, or let it move on by itself every few
+   Drag or swipe it, scroll it sideways with two fingers on a trackpad (or Shift and the
+   mouse wheel), use the arrows or the keyboard, or let it move on by itself every few
    seconds; it waits while you hover, drag or tab into it, and stays still with reduced
    motion. The loop is three copies of the slides: after moving into the first or last
    copy, it jumps back to the same slide in the middle copy without animating. */
@@ -26,7 +27,7 @@ export default function ToolSlider() {
   const [reduced, setReduced] = useState(true)
   const view = useRef<HTMLDivElement>(null)
   const visible = useVisible(view)
-  const start = useRef({ x: 0, y: 0, t: 0, moved: false, axis: '' as '' | 'x' | 'y' })
+  const start = useRef({ x: 0, y: 0, t: 0, moved: false, axis: '' as '' | 'x' | 'y', down: false })
   const index = ((pos % n) + n) % n
 
   useEffect(() => setReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches), [])
@@ -80,30 +81,73 @@ export default function ToolSlider() {
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return
-    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, axis: '' }
+    start.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, axis: '', down: true }
     setDrag(0)
   }
   const onMove = (e: React.PointerEvent) => {
-    if (drag === null) return
+    if (drag === null || !start.current.down) return
     const dx = e.clientX - start.current.x
     const dy = e.clientY - start.current.y
     if (!start.current.axis && Math.hypot(dx, dy) > 6) {
       start.current.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
       if (start.current.axis === 'x') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     }
-    if (start.current.axis === 'y') return setDrag(null)
+    if (start.current.axis === 'y') {
+      start.current.down = false
+      return setDrag(null)
+    }
     if (start.current.axis === 'x') {
       start.current.moved = true
       setDrag(dx)
     }
   }
   const onUp = () => {
-    if (drag === null) return
+    if (drag === null || !start.current.down) return
+    start.current.down = false
     const v = drag / Math.max(1, performance.now() - start.current.t) // px per ms
     if (drag < -slideW * 0.2 || v < -0.45) step(1)
     else if (drag > slideW * 0.2 || v > 0.45) step(-1)
     setDrag(null)
   }
+
+  // sideways scrolling: the slides follow the fingers, then settle on the nearest slide
+  // once the scroll stops; a long scroll moves one slide and ignores the rest of its glide
+  const wheel = useRef({ off: 0, lock: false, timer: 0 })
+  const wheelArgs = useRef({ slideW, step })
+  wheelArgs.current = { slideW, step }
+  useEffect(() => {
+    const el = view.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX
+      if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY)) return // up and down scrolls the page
+      e.preventDefault()
+      const w = wheel.current
+      const { slideW: sw, step: go } = wheelArgs.current
+      const end = () => {
+        if (!w.lock && w.off < -sw * 0.2) go(1)
+        else if (!w.lock && w.off > sw * 0.2) go(-1)
+        w.off = 0
+        w.lock = false
+        setDrag(null)
+      }
+      window.clearTimeout(w.timer)
+      w.timer = window.setTimeout(end, 160)
+      if (w.lock) return
+      w.off -= dx * (e.deltaMode === 1 ? 32 : 1)
+      if (Math.abs(w.off) > sw * 0.5) {
+        go(w.off < 0 ? 1 : -1)
+        w.off = 0
+        w.lock = true
+        setDrag(null)
+      } else setDrag(w.off)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel)
+      window.clearTimeout(wheel.current.timer)
+    }
+  }, [])
 
   const x = (viewW - slideW) / 2 - pos * (slideW + GAP) + (drag ?? 0)
 

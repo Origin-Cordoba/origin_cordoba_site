@@ -28,6 +28,13 @@ export type ToolWidget =
 
 export type Faq = { q: string; a: string }
 
+/** A longer written guide under a tool: what people search for when they want to learn the job, not just do it. */
+export type Guide = {
+  title: string
+  intro: string
+  sections: { h: string; p: string[]; list?: string[] }[]
+}
+
 export type Tool = {
   /** URL: /tools/<slug>. Never change it once published. */
   slug: string
@@ -41,6 +48,9 @@ export type Tool = {
   gives: string
   /** Meta description and page intro (about 150 characters). */
   description: string
+  /** Page title for search results, when the plain "<name>, free online tool" undersells it.
+      The site name is added after it. Keep the part before the site name under about 60 characters. */
+  seoTitle?: string
   category: string
   icon: LucideIcon
   /** Extra words people might search for. */
@@ -56,6 +66,8 @@ export type Tool = {
   faqs: Faq[]
   /** Optional "What you get" list: [title, text]. */
   features?: [string, string][]
+  /** Optional longer guide, shown between "What you get" and the questions. */
+  guide?: Guide
 }
 
 const NAMES: Record<ImageFormat, string> = { png: 'PNG', jpeg: 'JPG', webp: 'WebP' }
@@ -78,6 +90,14 @@ function pair(from: ImageFormat, to: ImageFormat, added: string, featured?: numb
     'jpeg-webp': 'WebP files are often 25 to 35 percent smaller than JPG at similar quality.',
     'webp-jpeg': 'JPG opens everywhere. Transparent areas are filled with the background colour you pick.',
   }
+  const why: Record<string, string> = {
+    'png-jpeg': 'Transparent areas get a background colour you pick.',
+    'jpeg-png': 'You get lossless PNGs that keep every pixel.',
+    'png-webp': 'You get much smaller files that keep transparency.',
+    'webp-png': 'For programs and engines that do not open WebP.',
+    'jpeg-webp': 'WebP files are often a third smaller.',
+    'webp-jpeg': 'You get JPGs that open everywhere.',
+  }
   return {
     slug: `${SLUG[from]}-to-${SLUG[to]}`,
     name: `${a} to ${b}`,
@@ -85,7 +105,7 @@ function pair(from: ImageFormat, to: ImageFormat, added: string, featured?: numb
     peek: notes[`${from}-${to}`],
     takes: a,
     gives: to === 'png' ? b : `${b}, with a quality slider`,
-    description: `Convert ${a} to ${b} online for free. Batch convert in your browser with quality control. No uploads, no sign-up, no watermark.`,
+    description: `Convert ${a} to ${b} online for free, many files at once. ${why[`${from}-${to}`]} Runs in your browser: no uploads, no sign-up.`,
     category: 'image-converters',
     icon: ArrowRightLeft,
     keywords: [a, b, `${a.toLowerCase()} to ${b.toLowerCase()}`, 'convert', 'converter', from === 'jpeg' || to === 'jpeg' ? 'jpeg' : ''].filter(Boolean),
@@ -114,6 +134,7 @@ export const tools: Tool[] = [
     peek: 'Finds the loop, removes the background and lays every frame out on one grid.',
     takes: 'GIF, MP4, WebM, MOV, animated WebP or PNG',
     gives: 'A PNG sheet, plus files for Godot, Unity and Phaser',
+    seoTitle: 'Sprite Sheet Maker: turn a GIF or video into a sprite sheet',
     description:
       'Free sprite sheet maker: turn a GIF or video into a sprite sheet for Godot, Unity, Phaser and more. Finds the loop and removes the background, in your browser.',
     category: 'game-assets',
@@ -143,7 +164,59 @@ export const tools: Tool[] = [
       { q: 'Why is the first visit slower?', a: 'The first visit downloads the tool’s engine, about 30 MB. Your browser keeps it, so later visits start much faster.' },
       { q: 'What does the AI cut-out do?', a: 'For busy or textured backgrounds, an AI model finds the character instead of the colour rules. It needs a one-time download of about 355 MB of models, which your browser keeps. It is fastest in browsers with WebGPU, such as recent Chrome or Edge.' },
       { q: 'Some edges still show bits of the old background. What can I do?', a: 'Open Advanced settings and use "Pick colour to remove" or "Pick colour to keep", or clean the frames up in the editor after creating the sheet. Higher quality source clips give the cleanest results.' },
+      { q: "How many frames should the sheet have?", a: "As many as one loop needs and no more. Most walks and runs look smooth with 8 to 12 frames. A long clip at a high frame rate makes a big sheet that costs memory in your game, so a short, clean clip of one cycle usually gives the best sheet." },
+      { q: "Can I use a GIF I found online?", a: "Only if you are allowed to use it in your game. The tool changes the format, not who owns the art. Animations you made yourself, ones you paid for with a game licence and CC0 assets are all safe." },
     ],
+    guide: {
+      "title": "From a GIF or video to a game-ready sprite sheet",
+      "intro": "A sprite sheet puts every frame of an animation on one image, so a game engine can load it once and play it fast. Doing it by hand means exporting frames, cleaning each one and lining them up on a grid. This tool does those steps for you; this guide shows how to get the cleanest result.",
+      "sections": [
+        {
+          "h": "Start with a good clip",
+          "p": [
+            "The cleaner the clip, the cleaner the sheet. The best source shows one character on a plain or steady background, with the camera still and the whole character in view."
+          ],
+          "list": [
+            "Length: one or two full loops of the motion is enough. A few seconds of a walk or a run usually covers it.",
+            "Background: a flat colour or a green screen is easiest. A busy background works with the AI cut-out, but takes longer.",
+            "Size: use the largest version you have. Sharp edges in the clip give sharp edges in the sheet.",
+            "Rights: only use animations you made or are allowed to use in your game."
+          ]
+        },
+        {
+          "h": "Where clips come from",
+          "p": [
+            "Most clips come from an animation program: export the animation from Aseprite, Krita, Spine, Blender or After Effects as a GIF or MP4. You can also screen record an animation playing on a plain background. If you have a 3D model instead, the 3D Model to Sprite Sheet tool records it from up to 8 directions with no clip at all."
+          ]
+        },
+        {
+          "h": "Remove the background",
+          "p": [
+            "On a plain background, the tool removes the colour around the character by itself. If some of it is left, open Advanced settings and use \"Pick colour to remove\" on what should go, or \"Pick colour to keep\" on parts of the character that vanish.",
+            "For busy or textured backgrounds, turn on the AI cut-out, which finds the character instead of a colour. It needs a one-time download of about 355 MB that your browser keeps, and runs fastest in browsers with WebGPU, such as recent Chrome or Edge.",
+            "Once the sheet is made, the editor lets you erase leftover specks or paint back lost detail, frame by frame."
+          ]
+        },
+        {
+          "h": "Get a loop that does not jump",
+          "p": [
+            "A game plays the frames over and over, so the last frame has to lead smoothly into the first. The tool looks for the point where the motion repeats and keeps one full cycle. Watch the preview at real speed before you create the sheet: if the character hitches once per loop, the clip probably holds less than a full cycle, so try a longer one."
+          ]
+        },
+        {
+          "h": "Use the sheet in your engine",
+          "p": [
+            "Every download is made from the same frames, so pick whichever your engine reads."
+          ],
+          "list": [
+            "Godot 4: put the sheet (.png) and the .tres file in the same folder of your project. Add an AnimatedSprite2D, load the .tres into its Sprite Frames and press play.",
+            "Unity: import the sheet, set Sprite Mode to Multiple, then slice it in the Sprite Editor with the frame size from the .json file. For pixel art, set Filter Mode to Point and Compression to None.",
+            "Phaser and PixiJS: load the sheet with its .json atlas, which lists every frame and the animation.",
+            "Anything else: download the separate frames as PNG files in a .zip, or the animated GIF."
+          ]
+        }
+      ]
+    },
   },
   {
     slug: 'model-to-sprite-sheet',
@@ -152,8 +225,9 @@ export const tools: Tool[] = [
     peek: 'Frame the model in a live 3D view, pick an animation and record one clean loop, with an optional lighting map.',
     takes: 'GLB, glTF, FBX or OBJ, with textures',
     gives: 'A PNG sheet, normal map, GIF, and Godot, Unity and Phaser files',
+    seoTitle: '3D Model to Sprite Sheet: FBX, GLB and Mixamo to sprites',
     description:
-      'Free 3D model to sprite sheet tool: open a GLB, FBX or OBJ, set the camera and lights, and record its animation from 1, 4 or 8 directions, up to 4K. Outlines, pixel art and normal maps.',
+      'Free 3D model to sprite sheet tool: open a GLB, FBX or OBJ, including Mixamo, and record it from 1, 4 or 8 directions. Outlines, pixel art and normal maps.',
     category: 'game-assets',
     icon: Box,
     keywords: ['3d to 2d', '3d to sprite', 'glb', 'gltf', 'fbx', 'obj', 'blender', 'mixamo', '8 directions', 'isometric', 'normal map', 'pixel art', 'render', 'spritesheet', 'godot', 'unity'],
@@ -184,7 +258,59 @@ export const tools: Tool[] = [
       { q: 'What is the lighting map for?', a: 'It is a normal map: each pixel stores which way the surface faces. Godot (CanvasTexture) and Unity (2D lights, secondary texture "_NormalMap") use it to light 2D sprites as if they were 3D.' },
       { q: 'How big can the frames be?', a: 'Up to 4096 px, with up to 128 frames per loop. Sheets bigger than 8192 px a side are split into pages (name_1.png, name_2.png ...), and the Godot, Phaser and Unity files point at the right page for every frame. Very large recordings can be too much for a browser, so the tool tells you when to use fewer frames or a smaller size.' },
       { q: 'Where can I find free 3D models with animations?', a: 'Quaternius, Kenney and Poly Pizza share thousands of animated models under CC0, which you can use in any game. Mixamo has free animations for humanoid characters.' },
+      { q: 'Can I use Mixamo characters and animations in a game I sell?', a: 'Adobe’s Mixamo FAQ says its characters and animations are royalty free for personal, commercial and non-profit projects, and lists making video games as one of those uses. Sprites you record from them can go in your game like any other art.' },
+      { q: 'Does it work with models from Blender?', a: 'Yes. In Blender, choose File, Export, glTF 2.0 and save a .glb with Animation ticked. GLB keeps the textures and every action in one file, so it is the most reliable format to bring in.' },
+      { q: 'What frame size should I pick?', a: 'Pick the size the character will be on screen, or double it for sharp high resolution displays. 64 to 128 px suits pixel art and small top-down characters; 256 to 512 px suits HD 2D games. You can always record again at another size.' },
     ],
+    guide: {
+      title: 'From a 3D model to a game-ready sprite sheet',
+      intro:
+        'Drawing a character by hand from 8 directions, with a dozen frames for every move, takes weeks. Recording a 3D model gives you every angle in minutes, and every frame matches the last. It is the trick behind pre-rendered classics like Donkey Kong Country and Diablo II, and it works just as well for a small indie game today.',
+      sections: [
+        {
+          h: 'Get a model and an animation',
+          p: [
+            'Any rigged model with an animation works. If you have none, Quaternius, Kenney and Poly Pizza share free animated models under CC0. For human characters, Mixamo is the quickest route: pick a character (or upload your own), choose an animation, and download it as FBX.',
+            'Two Mixamo settings save time. Tick "In Place" on walks and runs, so the character does not travel forward. If you forget, turn on "Walk on the spot" here and the tool cancels the movement for you. Download "With Skin", so the character comes with its mesh and textures.',
+            'From Blender, export a GLB (File, Export, glTF 2.0) with Animation ticked. GLB keeps textures and every action in one file.',
+          ],
+        },
+        {
+          h: 'Choose the view and the directions',
+          p: ['Match the camera to how your game is seen. The model turns in 45 degree steps while the camera stays put, so the angle you set applies to every direction.'],
+          list: [
+            'Side-scrollers and platformers: 1 direction, with the "Right side" view. Flip the sprite in your engine when the character walks left.',
+            'Top-down games: 4 or 8 directions, with the camera raised so it looks down on the character.',
+            'Isometric games: 8 directions, with the camera raised further and the light coming from one side, so the shape reads clearly at every angle.',
+          ],
+        },
+        {
+          h: 'Pick the size and the number of frames',
+          p: [
+            'Record at the size the character will be on screen, or twice that for sharp high resolution displays. Small sprites, from 32 to 128 px, look best with the pixel art option, which uses fewer colours and crisp edges, and with a 1 or 2 px outline so the character stands out from the background.',
+            'Most walks and runs loop well with 8 to 12 frames. Idle animations can use fewer, attacks and spells often need more. Every extra frame makes the sheet bigger, so start small and add frames only where the motion looks choppy. Before you download, check the loop at its real size on a game-like background.',
+          ],
+        },
+        {
+          h: 'Use the sheet in Godot, Unity, GameMaker or Phaser',
+          p: [
+            'Each direction is one row of the sheet, from left to right. The tool also writes a file for your engine, so you do not have to slice anything by hand.',
+          ],
+          list: [
+            'Godot 4: put the sheet (.png) and the .tres file in the root of your project. Add an AnimatedSprite2D, load the .tres into its Sprite Frames, and pick an animation. There is one per direction, named after the model, the clip and the direction, such as runner_run_e.',
+            'Unity: import the sheet, set Sprite Mode to Multiple, open the Sprite Editor and choose Slice, Grid By Cell Size, using the frame size from the .json file. Select one row of frames and drag it into the scene to make an animation. For pixel art, set Filter Mode to Point.',
+            'GameMaker: create a sprite, open Image, Import Strip Image, and enter the frame width and height and the number of frames in a row. Do this once per direction.',
+            'Phaser and PixiJS: load the sheet with its .json atlas. The atlas lists the frames for every direction under "animations", ready to turn into animations in code.',
+          ],
+        },
+        {
+          h: 'Light it in 2D with the lighting map',
+          p: [
+            'Turn on the lighting map and you also get a normal map: a second sheet where each pixel stores which way the surface faces. Godot (with a CanvasTexture) and Unity (with 2D lights and a secondary texture called _NormalMap) use it to light flat sprites as if they were 3D, so a torch or a passing car lights your character from the right side.',
+          ],
+        },
+      ],
+    },
   },
   {
     slug: 'sprite-sheet-cutter',
@@ -193,6 +319,7 @@ export const tools: Tool[] = [
     peek: 'Set the columns and rows, check the order in a live preview, then save every frame.',
     takes: 'A sprite sheet image',
     gives: 'Numbered PNG frames in a .zip',
+    seoTitle: 'Sprite Sheet Cutter: split a sprite sheet into frames',
     description:
       'Cut a sprite sheet into individual PNG frames online. Set the grid, preview the animation and download every frame in a .zip. Free, in your browser.',
     category: 'game-assets',
@@ -212,7 +339,44 @@ export const tools: Tool[] = [
       { q: 'What if my sheet has empty cells at the end?', a: 'Turn on "Skip empty frames" and fully transparent cells are left out of the download and the preview.' },
       { q: 'In what order are frames numbered?', a: 'Left to right, then top to bottom, starting at 1. File names are padded (frame_01, frame_02 ...) so they sort correctly.' },
       privacyFaq,
+      { q: "My sheet has gaps between the frames. Will it still work?", a: "If the gaps are transparent and the same size everywhere, yes: each frame just gets a little empty border, which engines ignore. If the sheet only has a margin around the outside, the grid will not divide evenly, so crop the margin off first." },
     ],
+    guide: {
+      "title": "How to split a sprite sheet into frames",
+      "intro": "Sprite sheets are everywhere: asset packs, old projects, game jams. Sometimes you need the frames one by one, to fix a single pose, rebuild the sheet at another size or use the animation in a program that wants separate images. This guide covers reading a sheet’s grid and getting clean frames out of it.",
+      "sections": [
+        {
+          "h": "Find the grid",
+          "p": [
+            "Most sheets are a grid of cells that are all the same size. The tool makes a first guess from the transparent gaps between frames; check it against the grid lines drawn over your sheet.",
+            "If the guess is off, count the frames in one row for the columns, and the rows down the side. Asset packs often give the frame size instead, such as 32 by 32 px: divide the sheet’s width by the frame width to get the columns, and its height by the frame height to get the rows. If the numbers do not divide evenly, the tool warns you, which usually means a miscount or a margin around the edge."
+          ]
+        },
+        {
+          "h": "Check the order",
+          "p": [
+            "Frames are read left to right, then top to bottom, the way most engines read them. Play the preview: if the animation looks scrambled, the columns and rows are probably swapped. Set the speed your game will use; most pixel art animations run at 8 to 12 frames per second."
+          ]
+        },
+        {
+          "h": "Leave out empty cells",
+          "p": [
+            "A sheet with 8 frames on a 3 by 3 grid has one empty cell at the end. \"Skip empty frames\" leaves out every fully transparent cell, so the preview and the download hold only real frames. The files are numbered frame_01, frame_02 and so on, so they stay in order in any folder."
+          ]
+        },
+        {
+          "h": "What to do with the frames",
+          "p": [
+            "Once the frames are separate files, they fit almost any workflow."
+          ],
+          "list": [
+            "Fix one pose: open the frame in Aseprite, Krita or Photoshop, change it, and put the sheet back together.",
+            "Build an animation from files: Godot’s SpriteFrames editor and GameMaker’s sprite editor can both add frames from a list of images.",
+            "Make pixel art bigger: run the frames, or the whole sheet, through the Pixel Art Scaler, which keeps every pixel sharp."
+          ]
+        }
+      ]
+    },
   },
   {
     slug: 'pixel-art-scaler',
@@ -221,6 +385,7 @@ export const tools: Tool[] = [
     peek: 'Copies each pixel into a solid block, so edges stay crisp at any size.',
     takes: 'PNG, GIF or any image',
     gives: 'A PNG at 2x to 10x',
+    seoTitle: 'Pixel Art Scaler: upscale pixel art without blur',
     description:
       'Upscale pixel art without blur. Scale sprites 2x to 10x with nearest-neighbour resizing and download a crisp PNG. Free, in your browser.',
     category: 'game-assets',
@@ -238,7 +403,45 @@ export const tools: Tool[] = [
       { q: 'Why not resize pixel art in a normal image editor?', a: 'Most editors smooth the pixels when they enlarge an image, which makes pixel art blurry. This tool copies each pixel into a solid block, so edges stay sharp.' },
       { q: 'Does it keep transparency?', a: 'Yes. Transparent pixels stay transparent and the result is saved as PNG.' },
       privacyFaq,
+      { q: "Can I scale an animated GIF?", a: "Only the first frame of a GIF is used. For an animation, scale its sprite sheet instead: every frame on the sheet is enlarged the same way, and the result stays a working sheet." },
     ],
+    guide: {
+      "title": "How to scale pixel art without blur",
+      "intro": "Pixel art is drawn small on purpose, then shown big. Enlarge it the usual way and the program blends neighbouring pixels to smooth the result, which turns crisp edges into blur. The fix is nearest-neighbour scaling: every pixel becomes a solid square block, so the art keeps its look at any size.",
+      "sections": [
+        {
+          "h": "Why whole numbers matter",
+          "p": [
+            "Scale by whole numbers: 2x, 3x, 4x and so on. At 4x, every pixel becomes a 4 by 4 block and every block is the same size. At an in-between size such as 2.5x, some pixels become 2 blocks wide and others 3, so lines wobble and curves look lumpy. That is why the tool only offers whole-number scales, from 2x to 10x."
+          ]
+        },
+        {
+          "h": "Pick the right scale",
+          "p": [
+            "Work out the size you need, divide it by the size of the art and round down. A 32 px character that should show at about 128 px needs 4x. For store pages, trailers and social posts, go bigger: many sites shrink images again, and a larger source stays sharper.",
+            "Inside your game you often do not need scaled files at all. Keep the art small and let the engine enlarge it with nearest-neighbour filtering. Scaled files are for places you do not control, such as an itch.io page, a Steam capsule or a post."
+          ]
+        },
+        {
+          "h": "Keep it crisp in your engine",
+          "p": [
+            "Each engine has one setting that stops it from smoothing your sprites."
+          ],
+          "list": [
+            "Godot 4: in Project Settings, set Rendering, Textures, Canvas Textures, Default Texture Filter to Nearest.",
+            "Unity: on each texture, set Filter Mode to Point (no filter) and Compression to None.",
+            "GameMaker: in Game Options for each platform, turn off \"Interpolate colours between pixels\".",
+            "Phaser and the web: set pixelArt: true in the Phaser game config, or image-rendering: pixelated in CSS."
+          ]
+        },
+        {
+          "h": "Share it without smudges",
+          "p": [
+            "Save scaled art as PNG, never JPG: JPG blurs hard edges and leaves smudges around them. If a site turns your PNG into a JPG anyway, upload a larger scale, so the damage is small compared to each pixel."
+          ]
+        }
+      ]
+    },
   },
   {
     slug: 'app-icon-generator',
@@ -247,6 +450,7 @@ export const tools: Tool[] = [
     peek: 'Mipmap folders, an Xcode AppIcon set and favicons, all from one square image.',
     takes: 'A square image, 1024 px or more',
     gives: 'Every icon size in a .zip',
+    seoTitle: 'App Icon Generator for Android, iOS and the web',
     description:
       'Generate app icons for Android, iOS and the web from one image. Get mipmap folders, an Xcode AppIcon set and favicons in a .zip. Free, in your browser.',
     category: 'game-assets',
@@ -270,7 +474,51 @@ export const tools: Tool[] = [
       { q: 'Why is there only one iOS size?', a: 'Since Xcode 14, an app icon set needs just the 1024 px image and Xcode makes the smaller sizes itself. The Contents.json in the .zip is set up that way.' },
       { q: 'My image is not square. Will it work?', a: 'Yes. Choose "Fit" to show the whole image with a background around it, or "Fill" to crop it to a square.' },
       privacyFaq,
+      { q: "Does it make Android adaptive icons?", a: "Not yet. It makes the standard launcher icons (ic_launcher.png in every mipmap size), which every Android version can show. Adaptive icons use separate foreground and background layers; Android Studio’s Image Asset tool can make those from the same 1024 px image." },
     ],
+    guide: {
+      "title": "Making app icons for a mobile game",
+      "intro": "Every store and device wants its own icon size: five for Android launchers, one for Google Play, one for the App Store and a handful for the web. Making them by hand is easy to get slightly wrong. Start from one large image and let the tool make the rest.",
+      "sections": [
+        {
+          "h": "Start with the right image",
+          "p": [
+            "The icon is the first thing people see on a store page, and they see it small."
+          ],
+          "list": [
+            "Size: square, 1024 by 1024 px or larger. Every icon is made by shrinking it, so nothing is ever enlarged.",
+            "One subject: your character’s face or a key item reads better at 48 px than a whole scene.",
+            "Little or no text: small words turn into noise at phone sizes.",
+            "Room at the edges: phones round off or mask the corners, so keep the important parts away from them, or add padding in the tool."
+          ]
+        },
+        {
+          "h": "Fit, fill and background",
+          "p": [
+            "If your image is not square, \"Fit\" shows all of it with a background around it, and \"Fill\" crops it to a square. A transparent background suits Android launchers and the web. The App Store icon and the Apple touch icon cannot be transparent, so the tool fills those with your background colour."
+          ]
+        },
+        {
+          "h": "Where each file goes",
+          "p": [
+            "The .zip has one folder for Android, one for iOS and one for the web, plus a short readme."
+          ],
+          "list": [
+            "Android Studio: copy the mipmap folders into app/src/main/res/, replacing the ic_launcher.png files there.",
+            "Unity: open Player Settings, Android, Icon and assign the icons, or use the 192 px icon for every slot.",
+            "Google Play: upload playstore-icon.png (512 by 512 px) on your store listing.",
+            "Xcode: drag AppIcon.appiconset into Assets.xcassets. Since Xcode 14, the one 1024 px icon is enough and Xcode makes the smaller sizes.",
+            "Websites and itch.io pages: use the favicons, the Apple touch icon and the 192 and 512 px icons from the web folder."
+          ]
+        },
+        {
+          "h": "Check it small",
+          "p": [
+            "Before you publish, look at the 48 px icon next to other apps on a real phone. If you cannot tell what it is at a glance, zoom in on the subject, raise the contrast or simplify, then make the set again."
+          ]
+        }
+      ]
+    },
   },
   ...[
     pair('png', 'jpeg', '2026-11-21', 3),

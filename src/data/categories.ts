@@ -31,7 +31,7 @@ export const categories: Category[] = [
     name: 'Image converters',
     short: 'Convert between PNG, JPG and WebP.',
     description:
-      'Convert images between PNG, JPG and WebP in your browser. Batch conversion, quality control and no uploads.',
+      'Free image converters for PNG, JPG and WebP. Convert many images at once with a quality slider, right in your browser, with no uploads or sign-up.',
     icon: ArrowRightLeft,
     accent: 'teal',
   },
@@ -40,7 +40,7 @@ export const categories: Category[] = [
     name: 'Image tools',
     short: 'Compress and resize images in batches.',
     description:
-      'Compress and resize images right in your browser. Process many files at once and download them together.',
+      'A free image compressor and resizer that run in your browser. Shrink or resize many JPG, PNG and WebP files at once and download them together.',
     icon: Images,
     accent: 'gold',
   },

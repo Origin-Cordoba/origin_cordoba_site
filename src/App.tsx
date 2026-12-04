@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
+import { Analytics } from '@vercel/analytics/react'
 import Nav from './components/Nav'
 import BottomNav from './components/BottomNav'
 import Footer from './components/Footer'
@@ -47,6 +48,8 @@ export default function App() {
         <Footer />
         <BottomNav />
         <CommandPalette />
+        {/* visit counts (no cookies, see the Privacy page); only sends from the live site */}
+        <Analytics />
       </div>
     </UiProvider>
   )

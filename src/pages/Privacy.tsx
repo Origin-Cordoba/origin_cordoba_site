@@ -4,7 +4,7 @@ import EmailButton from '../components/EmailButton'
 import { EMAIL, SITE_NAME } from '../site'
 
 /** Kept short and plain on purpose. Update the date below whenever this changes. */
-const UPDATED = '3 December 2026'
+const UPDATED = '4 December 2026'
 
 const sections: { title: string; body: string[] }[] = [
   {
@@ -27,9 +27,15 @@ const sections: { title: string; body: string[] }[] = [
     ],
   },
   {
-    title: 'Advertising and analytics',
+    title: 'Visitor counts',
     body: [
-      'The site does not show ads or use analytics or tracking cookies at the moment. If that changes, this page will be updated first, and you will be asked for consent where the law requires it.',
+      'To see which tools people use, the site counts visits with Vercel Web Analytics. For each page view it records the page address, the site you came from, your country and region, and your browser, operating system and type of device. It uses no cookies. Visits are told apart by a code made from your request that is thrown away after 24 hours, so the counts cannot be tied to you or followed across other websites.',
+    ],
+  },
+  {
+    title: 'Advertising',
+    body: [
+      'The site does not show ads or use tracking cookies at the moment. If that changes, this page will be updated first, and you will be asked for consent where the law requires it.',
     ],
   },
   {

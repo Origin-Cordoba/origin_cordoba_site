@@ -185,6 +185,12 @@
   @media (min-width: 640px) { .page { padding-inline: 1.5rem; } }
 
   .measure { max-width: 40rem; }
+  /* a written guide under a tool */
+  .guide > div { margin-top: 2.5rem; }
+  .guide h3 { font-size: 1.35rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.3; }
+  .guide p:not(.lead) { margin-top: .85rem; font-size: 1.05rem; line-height: 1.7; color: var(--color-bone-dim); }
+  .guide ul { margin-top: 1rem; display: grid; gap: .6rem; }
+  .guide li { position: relative; padding: .9rem 1.1rem; border-radius: 18px; background: var(--seg); font-size: 1.02rem; line-height: 1.6; color: var(--color-bone-dim); }
   .section { padding-block: 4rem; }
   @media (min-width: 768px) { .section { padding-block: 6rem; } }
   .band { background: transparent; }

@@ -84,6 +84,38 @@ export default function ToolPage() {
           </section>
         )}
 
+        {tool.guide && (
+          <section aria-labelledby="guide-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
+            <div>
+              <h2 id="guide-heading" className="heading">{tool.guide.title}</h2>
+            </div>
+            <div className="guide measure">
+              <p className="lead">{tool.guide.intro}</p>
+              {tool.guide.sections.map((g) => (
+                <div key={g.h}>
+                  <h3>{g.h}</h3>
+                  {g.p.map((t, i) => (
+                    <p key={i}>{t}</p>
+                  ))}
+                  {g.list && (
+                    <ul>
+                      {g.list.map((t, i) => {
+                        // "Godot 4: put the sheet..." shows its label in bold
+                        const cut = t.indexOf(': ')
+                        return (
+                          <li key={i}>
+                            {cut > 0 && cut < 40 ? <><strong className="font-semibold text-bone">{t.slice(0, cut)}</strong>{t.slice(cut)}</> : t}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section aria-labelledby="faq-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
           <h2 id="faq-heading" className="heading">Questions</h2>
           <div>

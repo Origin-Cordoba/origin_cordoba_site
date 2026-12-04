@@ -61,7 +61,7 @@ export function metaFor(path: string, origin: string): Meta {
   if (p === '/') {
     return {
       title: `${SITE_NAME}: free online tools for game makers`,
-      description: `${tools.length} free tools that run in your browser: sprite sheet maker, 3D model to sprite sheet, image converters and compressors, app icons and colour palettes. No uploads, no sign-up.`,
+      description: `${tools.length} free tools for game makers that run in your browser: sprite sheets, 3D model to sprites, app icons, image conversion and colour palettes. No uploads.`,
       path: p,
       jsonLd: [
         { '@context': 'https://schema.org', ...org },
@@ -136,7 +136,8 @@ export function metaFor(path: string, origin: string): Meta {
           mainEntity: t.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
         })
       }
-      return { title: full(`${toolTitle(t)}, free online tool`), description: t.description, path: p, jsonLd: ld }
+      // share image made by scripts/og.mjs
+      return { title: full(t.seoTitle ?? `${toolTitle(t)}, free online tool`), description: t.description, path: p, image: `/og/${t.slug}.jpg`, jsonLd: ld }
     }
   }
 
@@ -152,7 +153,7 @@ export function metaFor(path: string, origin: string): Meta {
   if (p === '/privacy') {
     return {
       title: full('Privacy'),
-      description: `How ${SITE_NAME} handles your files and data: tools run in your browser and nothing you open is uploaded.`,
+      description: `How ${SITE_NAME} handles your files and data: the tools run in your browser, nothing you open is uploaded, and visits are counted without cookies.`,
       path: p,
       jsonLd: [crumbs([['Home', '/'], ['Privacy', p]])],
     }
@@ -181,6 +182,8 @@ export function headTags(m: Meta, origin: string) {
     `<meta property="og:description" content="${esc(m.description)}" />`,
     `<meta property="og:url" content="${esc(canonical)}" />`,
     `<meta property="og:image" content="${esc(image)}" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
     '<meta name="twitter:card" content="summary_large_image" />',
   ]
   if (m.preload) {

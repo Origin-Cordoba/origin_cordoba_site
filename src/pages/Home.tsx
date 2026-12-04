@@ -159,7 +159,7 @@ export default function Home() {
           <span className="relative block overflow-hidden">
             <img
               src={fish.cardImage}
-              alt=""
+              alt="High on Fish, a fishing game by Origin Thulium"
               loading="lazy"
               className="aspect-[2/1] w-full object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.03] sm:aspect-[21/8]"
             />
