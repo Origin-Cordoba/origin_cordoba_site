@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock, CornerDownLeft, FileText, Gamepad2, LayoutGrid, Moon, Search, Star, Sun } from 'lucide-react'
+import { Clock, CornerDownLeft, FileText, Gamepad2, LayoutGrid, Moon, Package, Search, Star, Sun } from 'lucide-react'
 import { tools, toolBySlug } from '../data/tools'
 import { categories, categoryBySlug } from '../data/categories'
 import { games } from '../data/games'
+import { packs } from '../data/packs'
 import { searchTools, matchesText } from '../lib/search'
 import { usePrefs } from '../lib/prefs'
 import { toggleTheme, useTheme } from '../lib/theme'
@@ -23,6 +24,7 @@ type Item = {
 const PAGES: [string, string, string][] = [
   ['Home', '/', 'Start page'],
   ['Tools library', '/tools', `All ${tools.length} tools`],
+  ['Asset packs', '/packs', 'Ready-made assets for Unity'],
   ['About', '/about', 'About the tools and contact'],
   ['Privacy', '/privacy', 'How your files and data are handled'],
 ]
@@ -110,9 +112,12 @@ export default function CommandPalette() {
           window.location.href = sister(`/games/${g.slug}`)
         },
       }))
+    const ps = packs
+      .filter((p) => matchesText(q, p.name, p.tagline, p.description, p.variants.map((v) => v.name).join(' '), 'asset pack unity tank'))
+      .map((p) => ({ id: `pack-${p.slug}`, group: 'Asset packs', label: p.name, hint: p.tagline, icon: Package, run: go(`/packs/${p.slug}`) }))
     const pages = PAGES.filter(([label, , hint]) => matchesText(q, label, hint)).map(([label, to, hint]) => ({ id: `page-${to}`, group: 'Pages', label, hint, icon: FileText, run: go(to) }))
     const actions = matchesText(q, 'theme dark light mode switch') ? [themeItem] : []
-    const all = [...found, ...cats, ...gs, ...pages, ...actions]
+    const all = [...found, ...cats, ...ps, ...gs, ...pages, ...actions]
     if (!all.length) {
       return [{ id: 'all', group: 'No matches', label: `Search the tools library for "${q}"`, icon: Search, run: go(`/tools?q=${encodeURIComponent(q)}`) }]
     }

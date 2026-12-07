@@ -1,5 +1,6 @@
 import { categories, categoryBySlug } from './data/categories'
 import { tools, toolBySlug, toolsIn, type Tool } from './data/tools'
+import { packs, packBySlug } from './data/packs'
 import { EMAIL, SISTER, SITE_NAME } from './site'
 
 export { EMAIL, SITE_NAME }
@@ -24,9 +25,10 @@ export const toolTitle = (t: Tool) =>
 
 /** Every address the site has, for prerendering and the sitemap. */
 export function allPaths() {
-  const paths = ['/', '/tools', '/about', '/privacy']
+  const paths = ['/', '/tools', '/packs', '/about', '/privacy']
   for (const c of categories) paths.push(`/tools/category/${c.slug}`)
   for (const t of tools) paths.push(`/tools/${t.slug}`)
+  for (const pk of packs) paths.push(`/packs/${pk.slug}`)
   return paths
 }
 
@@ -138,6 +140,59 @@ export function metaFor(path: string, origin: string): Meta {
       }
       // share image made by scripts/og.mjs
       return { title: full(t.seoTitle ?? `${toolTitle(t)}, free online tool`), description: t.description, path: p, image: `/og/${t.slug}.jpg`, jsonLd: ld }
+    }
+  }
+
+  if (p === '/packs') {
+    return {
+      title: full('Asset packs for Unity'),
+      description: `Ready-made game assets for Unity from the people behind ${SITE_NAME}: models, effects, sound and scripts that work the moment you drop them in.`,
+      path: p,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Asset packs',
+          url: url(p),
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: packs.length,
+            itemListElement: packs.map((pk, i) => ({ '@type': 'ListItem', position: i + 1, name: pk.name, url: url(`/packs/${pk.slug}`) })),
+          },
+        },
+        crumbs([['Home', '/'], ['Asset packs', '/packs']]),
+      ],
+    }
+  }
+
+  if (parts[0] === 'packs' && parts.length === 2) {
+    const pk = packBySlug(parts[1])
+    if (pk) {
+      return {
+        title: full(`${pk.name}: low-poly fantasy tank asset pack for Unity`),
+        description: pk.description,
+        path: p,
+        image: `/og/${pk.slug}.jpg`,
+        preload: { href: pk.cover, srcset: `${pk.coverSmall} 768w, ${pk.cover} 2400w`, sizes: '(min-width: 1216px) 1168px, 100vw' },
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: pk.name,
+            description: pk.description,
+            url: url(p),
+            image: url(`/og/${pk.slug}.jpg`),
+            brand: { '@id': url('/#organization'), '@type': 'Organization', name: SITE_NAME },
+            category: 'Game assets',
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: pk.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+          },
+          crumbs([['Home', '/'], ['Asset packs', '/packs'], [pk.name, p]]),
+        ],
+      }
     }
   }
 

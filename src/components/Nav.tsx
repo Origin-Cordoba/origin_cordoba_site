@@ -7,6 +7,7 @@ import { useModKey, useUi } from './ui-context'
 
 const links = [
   { to: '/tools', label: 'All tools' },
+  { to: '/packs', label: 'Asset packs' },
   { to: '/about', label: 'About' },
 ]
 

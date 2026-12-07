@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { categories } from '../data/categories'
 import { featuredTools } from '../data/tools'
 import { games } from '../data/games'
+import { packs } from '../data/packs'
 import { EMAIL, SISTER, SITE_NAME, sister } from '../site'
 import BrandMark from './BrandMark'
 import EmailButton from './EmailButton'
@@ -16,7 +17,7 @@ export default function Footer() {
   return (
     <footer className="mt-24">
       <div className="page">
-        <div className="grid gap-10 border-t border-ink-line py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="grid gap-10 border-t border-ink-line py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
           <div>
             <Link to="/" className="inline-flex items-center gap-2.5 rounded-full">
               <BrandMark className="h-7 w-7" />
@@ -44,6 +45,16 @@ export default function Footer() {
               {popular.map((t) => (
                 <li key={t.slug}><Link to={`/tools/${t.slug}`} className={a}>{t.name}</Link></li>
               ))}
+            </ul>
+          </nav>
+
+          <nav aria-labelledby="f-packs">
+            <h2 id="f-packs" className="text-sm font-semibold">Asset packs</h2>
+            <ul className={col}>
+              {packs.map((p) => (
+                <li key={p.slug}><Link to={`/packs/${p.slug}`} className={a}>{p.name}</Link></li>
+              ))}
+              <li><Link to="/packs" className={a}>All asset packs</Link></li>
             </ul>
           </nav>
 

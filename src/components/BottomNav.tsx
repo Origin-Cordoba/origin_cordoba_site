@@ -1,7 +1,7 @@
 /* On phones, the main places sit in a glass bar at the bottom, in thumb reach, like an
    Android app: the current place gets a pill behind its icon. */
 import { NavLink } from 'react-router-dom'
-import { Gamepad2, Home, Info, LayoutGrid, Search } from 'lucide-react'
+import { Gamepad2, Home, LayoutGrid, Package, Search } from 'lucide-react'
 import { SISTER } from '../site'
 import { useUi } from './ui-context'
 
@@ -22,9 +22,9 @@ export default function BottomNav() {
         <span className="bottom-pill"><Search className="h-5 w-5" aria-hidden="true" /></span>
         Search
       </button>
-      <NavLink to="/about" className={item}>
-        <span className="bottom-pill"><Info className="h-5 w-5" aria-hidden="true" /></span>
-        About
+      <NavLink to="/packs" className={item}>
+        <span className="bottom-pill"><Package className="h-5 w-5" aria-hidden="true" /></span>
+        Packs
       </NavLink>
       <a href={SISTER.url} className={item} aria-label={`Games on ${SISTER.name}, our sister site`}>
         <span className="bottom-pill"><Gamepad2 className="h-5 w-5" aria-hidden="true" /></span>

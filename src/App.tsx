@@ -12,6 +12,8 @@ import About from './pages/About'
 import Privacy from './pages/Privacy'
 import ToolLibrary from './pages/ToolLibrary'
 import ToolPage from './pages/ToolPage'
+import Packs from './pages/Packs'
+import PackPage from './pages/PackPage'
 import NotFound from './pages/NotFound'
 
 export default function App() {
@@ -40,6 +42,8 @@ export default function App() {
             <Route path="/tools" element={<ToolLibrary />} />
             <Route path="/tools/category/:slug" element={<ToolLibrary />} />
             <Route path="/tools/:slug" element={<ToolPage />} />
+            <Route path="/packs" element={<Packs />} />
+            <Route path="/packs/:slug" element={<PackPage />} />
             <Route path="/about" element={<About />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />

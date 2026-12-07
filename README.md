@@ -22,6 +22,7 @@ npm run preview   # serve dist/ the way Vercel will
 | --- | --- |
 | `src/data/tools.ts` | Every tool: name, text, category, keywords, FAQ, and which widget it shows. |
 | `src/data/categories.ts` | Tool categories, their order, icons and accent colours. |
+| `src/data/packs.ts` | Asset packs (Fantasy Tanks): text, pictures and the store link "Get the pack" opens. Pictures are in `src/assets/packs/<slug>/`. |
 | `src/data/games.ts` | The sister site's games, shown on the home page. A copy: refresh it with `npm run sync-games`. |
 | `src/site.ts` | Site name, email, and the sister site's name and address. |
 | `src/tools/` | The working part of each tool (loaded only on that tool's page). |
@@ -43,6 +44,13 @@ npm run preview   # serve dist/ the way Vercel will
 The library, search, command palette, category pages, related tools, footer, sitemap
 and structured data all pick the new tool up by themselves. Set `featured` to place it
 in "Popular tools" on the home page (lower numbers come first).
+
+### Asset packs
+
+Packs are sold on the Unity Asset Store; the pages at `/packs` show them off and every
+"Get the pack" button opens the store. To add a pack, add an entry to `src/data/packs.ts`,
+put its pictures in `src/assets/packs/<slug>/` and a 1200 × 630 share image at
+`public/og/<slug>.jpg`. When a pack goes live, paste its store link into its `store.url`.
 
 ### Keeping the sister sites in step
 

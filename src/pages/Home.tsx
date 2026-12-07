@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, ChevronRight, Clock, Star, X } from 'lucide-react'
 import { categories } from '../data/categories'
 import { games } from '../data/games'
+import { packs } from '../data/packs'
+import PackCard from '../components/PackCard'
 import { toolBySlug, toolsIn, tools, type Tool } from '../data/tools'
 import { searchTools } from '../lib/search'
 import { clearRecent, usePrefs } from '../lib/prefs'
@@ -151,6 +153,22 @@ export default function Home() {
             )
           })}
         </div>
+      </section>
+
+      {/* asset packs: paid packs on the Unity Asset Store, shown off here */}
+      <section className="page pt-16 sm:pt-24" aria-labelledby="packs-heading">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
+          <h2 id="packs-heading" className="heading max-w-[18ch]">Asset packs, ready to drop in</h2>
+          <Link to="/packs" className="btn btn-outline btn-sm">
+            All asset packs
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <ul className="grid gap-6">
+          {packs.map((p) => (
+            <li key={p.slug}><PackCard pack={p} /></li>
+          ))}
+        </ul>
       </section>
 
       {/* the sister site, as a featured card */}
