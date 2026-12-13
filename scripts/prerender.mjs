@@ -5,7 +5,7 @@
    into dist/index.html's shell, and writes:
      dist/<path>/index.html and dist/<path>.html   every page (served as /<path>)
      dist/404.html                                 the "not found" page
-     dist/sitemap.xml, dist/robots.txt
+     dist/sitemap.xml, dist/robots.txt, dist/llms.txt (a summary for AI assistants)
 
    The site's public address comes from SITE_URL, or on Vercel from the production
    domain Vercel provides (VERCEL_PROJECT_PRODUCTION_URL). */
@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 const root = process.cwd()
 const dist = path.join(root, 'dist')
 const ssrDir = path.join(root, 'dist-ssr')
-const { render, allPaths, metaFor, headTags } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
+const { render, allPaths, metaFor, headTags, llmsTxt } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
 
 const origin = (
   process.env.SITE_URL ||
@@ -58,6 +58,7 @@ ${paths.map((p) => `  <url><loc>${origin}${p === '/' ? '/' : p}</loc><lastmod>${
 `
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap)
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`)
+fs.writeFileSync(path.join(dist, 'llms.txt'), llmsTxt(origin))
 fs.rmSync(ssrDir, { recursive: true, force: true })
 
 console.log(`Prerendered ${paths.length} pages and 404.html for ${origin}`)
