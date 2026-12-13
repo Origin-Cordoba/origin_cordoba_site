@@ -578,29 +578,38 @@ export default function ModelToSprite() {
   )
 }
 
-/** The recorded loop: a game-size check, the sheet and the downloads. */
+/** The recorded loop: a game-size check, then what to save and how. */
 function Result({ rec, base, onSaved }: { rec: Recording; base: string; onSaved: (what: string) => void }) {
   const p = rec.previewSize
   const [row, setRow] = useState(0)
   const [zoom, setZoom] = useState(p <= 64 ? 4 : p <= 128 ? 2 : 1)
   const [ground, setGround] = useState<Ground>('checker')
-  const [showNormal, setShowNormal] = useState(false)
   const [frame, setFrame] = useState(0)
-  const [page, setPage] = useState(0)
-  const [urls, setUrls] = useState<{ color: string[]; normal: string[] }>({ color: [], normal: [] })
   const [working, setWorking] = useState('')
   const view = useRef<HTMLCanvasElement>(null)
-  const strip = showNormal && rec.previewNormal ? rec.previewNormal : rec.preview
   const scaled = p < rec.size
+  const many = rec.directions.length > 1
+
+  // what to save
+  const [only, setOnly] = useState(false)
+  const [split, setSplit] = useState(false)
+  const [gridMode, setGridMode] = useState<'auto' | 'row' | 'custom'>('auto')
+  const [cols, setCols] = useState(Math.ceil(Math.sqrt(rec.frames)))
+  const [crop, setCrop] = useState<ex.Arrange['crop']>('none')
+  const [target, setTarget] = useState<ex.Target>('images')
+  const [withNormals, setWithNormals] = useState(true)
+  const [showNormal, setShowNormal] = useState(false)
 
   useEffect(() => {
     setRow(0)
-    setPage(0)
-    const color = rec.pages.map((b) => URL.createObjectURL(b))
-    const normal = (rec.normalPages ?? []).map((b) => URL.createObjectURL(b))
-    setUrls({ color, normal })
-    return () => [...color, ...normal].forEach(URL.revokeObjectURL)
+    setOnly(false)
+    setSplit(false)
   }, [rec])
+
+  const arrange: ex.Arrange = { dirs: only ? row : 'all', split, grid: gridMode === 'custom' ? cols : gridMode, crop }
+  const pl = useMemo(() => ex.plan(rec, base, arrange), [rec, base, arrange.dirs, arrange.split, arrange.grid, arrange.crop]) // eslint-disable-line react-hooks/exhaustive-deps
+  const thumb = useMemo(() => ex.thumb(pl, 900, showNormal).toDataURL('image/png'), [pl, showNormal])
+  const oneFile = target === 'images' && pl.sheets.length === 1 && !(withNormals && rec.normalPages)
 
   // play the loop at its real speed
   useEffect(() => {
@@ -618,44 +627,40 @@ function Result({ rec, base, onSaved }: { rec: Recording; base: string; onSaved:
     const ctx = c.getContext('2d')!
     ctx.imageSmoothingEnabled = false
     ctx.clearRect(0, 0, c.width, c.height)
-    ctx.drawImage(strip, frame * p, row * p, p, p, 0, 0, p * zoom, p * zoom)
-  }, [frame, row, zoom, strip, p])
+    ctx.drawImage(rec.preview, frame * p, row * p, p, p, 0, 0, p * zoom, p * zoom)
+  }, [frame, row, zoom, rec, p])
 
-  const save = async (what: string, make: () => Promise<Blob | { blob: Blob; name: string } | null> | Blob | string, name: string, type = 'application/octet-stream') => {
+  const save = async (what: string, make: () => Promise<Blob | { blob: Blob; name: string }> | Blob, name = '') => {
     setWorking(what)
     try {
       const out = await make()
-      if (!out) return
-      if (typeof out === 'string') download(new Blob([out], { type }), name)
-      else if (out instanceof Blob) download(out, name)
+      if (out instanceof Blob) download(out, name)
       else download(out.blob, out.name)
       onSaved(what)
     } finally {
       setWorking('')
     }
   }
-  const many = rec.pages.length > 1
-  const btn = 'btn btn-outline btn-sm'
-  const shown = showNormal ? urls.normal : urls.color
-  const pageSize = rec.pageSizes[page] ?? rec.pageSizes[0]
+  const dirName = DIR_LABEL[rec.directions[row]] ?? rec.directions[row]
+  const targets: { value: ex.Target; label: string; hint: string }[] = [
+    { value: 'images', label: 'Just the images', hint: pl.sheets.length > 1 ? 'The sheets as PNGs, in a .zip.' : 'The sprite sheet as a PNG.' },
+    { value: 'godot', label: 'Godot 4', hint: 'The sheets and a SpriteFrames .tres. Put them together in the root of your project, then load the .tres into an AnimatedSprite2D.' },
+    { value: 'unity', label: 'Unity', hint: 'The sheets and a .json with the cell size. In the Sprite Editor choose Slice, Grid By Cell Size, and enter it.' },
+    { value: 'phaser', label: 'Phaser, PixiJS', hint: pl.sheets.length > 1 ? 'The sheets and a multi-atlas .json (this.load.multiatlas).' : 'The sheet and a texture atlas .json (this.load.atlas).' },
+  ]
+  const row2 = 'grid justify-items-start gap-2 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-center'
+  const small = 'btn btn-secondary btn-sm'
 
   return (
     <section aria-label="Your sprite sheet" className="card space-y-5 p-5 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Your sprite sheet</h2>
-          <p className="hint mt-1">
-            {rec.frames} frames × {rec.directions.length} {rec.directions.length === 1 ? 'direction' : 'directions'}, {rec.size} px each, {rec.fps} frames per second.{' '}
-            {many ? `${rec.pages.length} sheet pages, up to ${rec.pageSizes[0].w} × ${rec.pageSizes[0].h} px.` : `Sheet: ${rec.pageSizes[0].w} × ${rec.pageSizes[0].h} px.`}
-          </p>
-        </div>
-        <button type="button" className="btn btn-primary" disabled={!!working} onClick={() => save('Everything', () => ex.everything(rec, base), `${base}.zip`)}>
-          {working === 'Everything' ? <Spinner /> : <Download className="h-4 w-4" aria-hidden="true" />}
-          Download everything (.zip)
-        </button>
+      <div>
+        <h2 className="text-xl font-semibold">Your sprite sheet</h2>
+        <p className="hint mt-1">
+          {rec.frames} frames × {rec.directions.length} {many ? 'directions' : 'direction'}, {rec.size} px each, {rec.fps} frames per second.
+        </p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[auto_minmax(0,1fr)]">
         {/* game size check */}
         <div className="space-y-3">
           <div className="flex items-center justify-center overflow-auto rounded-[22px] p-4" style={{ minWidth: 220, minHeight: 220, maxWidth: 560, ...groundStyle[ground] }}>
@@ -672,7 +677,7 @@ function Result({ rec, base, onSaved }: { rec: Recording; base: string; onSaved:
               </button>
             ))}
           </div>
-          {rec.directions.length > 1 && (
+          {many && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Direction">
               {rec.directions.map((d, i) => (
                 <button key={d} type="button" aria-pressed={row === i} className="pill py-1.5 text-[0.8rem] uppercase" onClick={() => setRow(i)} title={DIR_LABEL[d]}>
@@ -683,50 +688,108 @@ function Result({ rec, base, onSaved }: { rec: Recording; base: string; onSaved:
           )}
         </div>
 
-        {/* the sheet itself */}
-        <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* what gets saved */}
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-2">
             {rec.normalPages && (
               <Segmented label="Show" value={showNormal ? 'normal' : 'color'} onChange={(v) => setShowNormal(v === 'normal')} options={[{ value: 'color', label: 'Sprite sheet' }, { value: 'normal', label: 'Lighting map' }]} />
             )}
+            <div className="checker max-h-[24rem] overflow-auto rounded-[22px] p-3">
+              <img src={thumb} alt="The sprite sheet you will download" className={`mx-auto max-w-full ${rec.size <= 64 ? '[image-rendering:pixelated]' : ''}`} />
+            </div>
+            <p className="hint">
+              {pl.sheets.length > 1 ? 'First sheet shown. ' : ''}
+              {ex.describe(pl)}.
+            </p>
+          </div>
+
+          <div className="space-y-3 rounded-[22px] bg-ink-sunk p-4">
             {many && (
-              <label className="flex items-center gap-2 text-sm font-semibold">
-                Page
-                <select className="field h-10 min-h-0 w-auto py-0" value={page} onChange={(e) => setPage(Number(e.target.value))}>
-                  {rec.pages.map((_, i) => (
-                    <option key={i} value={i}>{i + 1} of {rec.pages.length}</option>
-                  ))}
-                </select>
+              <div className={row2}>
+                <span className="label m-0">Directions</span>
+                <Segmented label="Directions to save" value={only ? 'one' : 'all'} onChange={(v) => setOnly(v === 'one')} options={[{ value: 'all', label: `All ${rec.directions.length}` }, { value: 'one', label: `Only ${dirName}` }]} />
+              </div>
+            )}
+            {many && !only && (
+              <div className={row2}>
+                <span className="label m-0">Sheets</span>
+                <Segmented label="Sheets" value={split ? 'each' : 'one'} onChange={(v) => setSplit(v === 'each')} options={[{ value: 'one', label: 'All in one sheet' }, { value: 'each', label: 'A sheet per direction' }]} />
+              </div>
+            )}
+            <div className={row2}>
+              <span className="label m-0">Frames per row</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Segmented
+                  label="Frames per row"
+                  value={gridMode}
+                  onChange={setGridMode}
+                  options={[
+                    { value: 'auto', label: (only || split || !many) ? 'Square grid' : 'Row per direction' },
+                    { value: 'row', label: 'One row' },
+                    { value: 'custom', label: 'Custom' },
+                  ]}
+                />
+                {gridMode === 'custom' && (
+                  <input
+                    type="number"
+                    className="field h-10 min-h-0 w-20 py-0"
+                    min={1}
+                    max={rec.frames}
+                    value={cols}
+                    onChange={(e) => setCols(Math.max(1, Math.min(rec.frames, Number(e.target.value) || 1)))}
+                    aria-label="Frames per row"
+                  />
+                )}
+              </div>
+            </div>
+            <div className={row2}>
+              <span className="label m-0">Empty space</span>
+              <Segmented
+                label="Empty space"
+                value={crop}
+                onChange={setCrop}
+                options={[
+                  { value: 'none', label: 'Keep' },
+                  { value: 'feet', label: 'Feet on the bottom edge' },
+                  { value: 'tight', label: 'Trim all sides' },
+                ]}
+              />
+            </div>
+            {crop !== 'none' && <p className="hint sm:pl-[9.5rem]">Measured over every frame, so the animation stays lined up. {crop === 'feet' ? 'The lowest point of the character in any frame becomes the bottom edge; a soft shadow under the feet is cut off.' : ''}</p>}
+            {rec.normalPages && (
+              <label className="flex items-center gap-2 text-sm font-semibold sm:pl-[9.5rem]">
+                <input type="checkbox" checked={withNormals} onChange={(e) => setWithNormals(e.target.checked)} className="h-4 w-4 accent-[var(--color-rust-glow)]" />
+                Include the lighting map
               </label>
             )}
           </div>
-          <div className="checker max-h-[26rem] overflow-auto rounded-[22px] p-3">
-            {shown[page] && (
-              <img
-                src={shown[page]}
-                alt={showNormal ? 'Lighting map (normal map) for the sprite sheet' : 'The sprite sheet'}
-                className={`max-w-none ${rec.size <= 64 ? '[image-rendering:pixelated]' : ''}`}
-                style={{ width: Math.min(pageSize.w * (rec.size <= 64 ? 2 : 1), Math.max(720, Math.min(pageSize.w, 1400))) }}
-              />
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={btn} disabled={!!working} onClick={() => save('Sprite sheet', () => ex.sheets(rec, base), '')}>
-              {many ? 'Sheet pages (.zip)' : 'Sheet (.png)'}
-            </button>
-            {rec.normalPages && (
-              <button type="button" className={btn} disabled={!!working} onClick={() => save('Lighting map', () => ex.sheets(rec, base, true), '')}>
-                {many ? 'Lighting maps (.zip)' : 'Lighting map (.png)'}
+
+          <div className="space-y-3">
+            <div className={row2}>
+              <span className="label m-0">Download for</span>
+              <Segmented label="Download for" value={target} onChange={setTarget} options={targets.map(({ value, label }) => ({ value, label }))} />
+            </div>
+            <p className="hint sm:pl-[9.5rem]">{targets.find((t) => t.value === target)!.hint}</p>
+            <div className="flex flex-wrap items-center gap-2 sm:pl-[9.5rem]">
+              <button type="button" className="btn btn-primary" disabled={!!working} onClick={() => save('Sprite sheet', () => ex.bundle(pl, target, withNormals))}>
+                {working === 'Sprite sheet' ? <Spinner /> : <Download className="h-4 w-4" aria-hidden="true" />}
+                {oneFile ? 'Download sheet (.png)' : 'Download (.zip)'}
               </button>
-            )}
-            <button type="button" className={btn} disabled={!!working} onClick={() => save('GIF', () => ex.gif(rec, row), `${ex.animName(base, rec.directions[row])}.gif`)}>GIF</button>
-            <button type="button" className={btn} disabled={!!working} onClick={() => save('Frames', () => ex.framesZip(rec, base), `${base}_frames.zip`)}>
-              {working === 'Frames' && <Spinner />}
-              Frames (.zip)
-            </button>
-            <button type="button" className={btn} disabled={!!working} onClick={() => save('Godot file', () => ex.godot(rec, base), `${base}.tres`, 'text/plain')}>Godot 4 (.tres)</button>
-            <button type="button" className={btn} disabled={!!working} onClick={() => save('Atlas', () => ex.atlas(rec, base), `${base}.json`, 'application/json')}>Phaser, PixiJS (.json)</button>
-            <button type="button" className={btn} disabled={!!working} onClick={() => save('Unity file', () => ex.unity(rec, base), `${base}.unity.json`, 'application/json')}>Unity (.json)</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:pl-[9.5rem]">
+              <span className="text-sm text-bone-dim">Also:</span>
+              <button type="button" className={small} disabled={!!working} onClick={() => save('GIF', () => ex.gif(pl, row), `${ex.animName(base, rec.directions[row])}.gif`)}>
+                GIF{many ? ` (${dirName})` : ''}
+              </button>
+              <button type="button" className={small} disabled={!!working} onClick={() => save('Frames', () => ex.framesZip(pl), `${base}_frames.zip`)}>
+                {working === 'Frames' && <Spinner />}
+                Every frame as a PNG (.zip)
+              </button>
+              <button type="button" className={small} disabled={!!working} onClick={() => save('Everything', () => ex.everything(pl))}>
+                {working === 'Everything' && <Spinner />}
+                Everything (.zip)
+              </button>
+            </div>
           </div>
         </div>
       </div>
