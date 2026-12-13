@@ -44,7 +44,8 @@ export function metaFor(path: string, origin: string): Meta {
     logo: url('/apple-touch-icon.png'),
     email: EMAIL,
     // the sister site, so search engines know both belong to the same people
-    sameAs: [SISTER.url],
+    // other places the same brand lives, so search engines and AI tools treat them as one
+    sameAs: [SISTER.url, 'https://github.com/Origin-Cordoba'],
   }
   const crumbs = (items: [string, string][]) => ({
     '@context': 'https://schema.org',
@@ -62,7 +63,7 @@ export function metaFor(path: string, origin: string): Meta {
 
   if (p === '/') {
     return {
-      title: `${SITE_NAME}: free online tools for game makers`,
+      title: `${SITE_NAME}: free sprite sheet and game dev tools`,
       description: `${tools.length} free tools for game makers that run in your browser: sprite sheets, 3D model to sprites, app icons, image conversion and colour palettes. No uploads.`,
       path: p,
       jsonLd: [
@@ -122,7 +123,8 @@ export function metaFor(path: string, origin: string): Meta {
           name: toolTitle(t),
           url: url(p),
           description: t.description,
-          applicationCategory: t.category === 'colour' ? 'DesignApplication' : 'MultimediaApplication',
+          // values Google recognises: game asset tools are developer tools, colour tools design tools
+          applicationCategory: t.category === 'game-assets' ? 'DeveloperApplication' : t.category === 'colour' ? 'DesignApplication' : 'MultimediaApplication',
           operatingSystem: 'Any (runs in a web browser)',
           browserRequirements: 'Requires JavaScript',
           isAccessibleForFree: true,
