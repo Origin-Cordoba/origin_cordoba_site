@@ -36,6 +36,9 @@ export type Pack = {
   description: string
   /** Where "Get the pack" goes. */
   store: { name: string; url: string }
+  /** The store price in US dollars, once the pack is on sale (0 if free). Until it is set,
+      search engines are not told this is a product for sale. */
+  price?: number
   engine: string
   cover: string
   coverSmall: string

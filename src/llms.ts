@@ -2,6 +2,7 @@
    page, for AI assistants and coding agents that look for it. Written at build time by
    scripts/prerender.mjs from the same tool list as the pages, so it never goes out of date. */
 import { categories } from './data/categories'
+import { packs } from './data/packs'
 import { tools } from './data/tools'
 import { SISTER, SITE_NAME } from './site'
 
@@ -22,6 +23,10 @@ export function llmsTxt(origin: string) {
       const guide = t.guide ? ` Guide on the page: "${t.guide.title}".` : ''
       lines.push(`- [${t.name}](${url(`/tools/${t.slug}`)}): ${t.description}${guide}`)
     }
+  }
+  if (packs.length) {
+    lines.push('', '## Asset packs', '', `Game asset packs by the same team, sold on asset stores: ${url('/packs')}`, '')
+    for (const pk of packs) lines.push(`- [${pk.name}](${url(`/packs/${pk.slug}`)}): ${pk.description} For ${pk.engine}.`)
   }
   lines.push(
     '',

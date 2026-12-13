@@ -175,16 +175,36 @@ export function metaFor(path: string, origin: string): Meta {
         image: `/og/${pk.slug}.jpg`,
         preload: { href: pk.cover, srcset: `${pk.coverSmall} 768w, ${pk.cover} 2400w`, sizes: '(min-width: 1216px) 1168px, 100vw' },
         jsonLd: [
-          {
-            '@context': 'https://schema.org',
-            '@type': 'Product',
-            name: pk.name,
-            description: pk.description,
-            url: url(p),
-            image: url(`/og/${pk.slug}.jpg`),
-            brand: { '@id': url('/#organization'), '@type': 'Organization', name: SITE_NAME },
-            category: 'Game assets',
-          },
+          // Google treats a Product without a price as an error, so the pack is described as a
+          // product only once it has a store price; until then it is a plain creative work.
+          pk.price === undefined
+            ? {
+                '@context': 'https://schema.org',
+                '@type': 'CreativeWork',
+                name: pk.name,
+                description: pk.description,
+                url: url(p),
+                image: url(`/og/${pk.slug}.jpg`),
+                creator: { '@id': url('/#organization'), '@type': 'Organization', name: SITE_NAME },
+                genre: 'Game assets',
+              }
+            : {
+                '@context': 'https://schema.org',
+                '@type': 'Product',
+                name: pk.name,
+                description: pk.description,
+                url: url(p),
+                image: url(`/og/${pk.slug}.jpg`),
+                brand: { '@id': url('/#organization'), '@type': 'Organization', name: SITE_NAME },
+                category: 'Game assets',
+                offers: {
+                  '@type': 'Offer',
+                  price: pk.price.toFixed(2),
+                  priceCurrency: 'USD',
+                  availability: 'https://schema.org/InStock',
+                  url: pk.store.url,
+                },
+              },
           {
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
