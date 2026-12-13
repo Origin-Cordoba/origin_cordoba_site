@@ -755,7 +755,7 @@ function Result({ rec, base, onSaved }: { rec: Recording; base: string; onSaved:
                 ]}
               />
             </div>
-            {crop !== 'none' && <p className="hint sm:pl-[9.5rem]">Measured over every frame, so the animation stays lined up. {crop === 'feet' ? 'The lowest point of the character in any frame becomes the bottom edge; a soft shadow under the feet is cut off.' : ''}</p>}
+            {crop !== 'none' && <p className="hint sm:pl-[9.5rem]">Measured over every frame, so the animation stays lined up. {crop === 'feet' ? 'The lowest point of the character in any frame becomes the bottom edge.' : ''}</p>}
             {rec.normalPages && (
               <label className="flex items-center gap-2 text-sm font-semibold sm:pl-[9.5rem]">
                 <input type="checkbox" checked={withNormals} onChange={(e) => setWithNormals(e.target.checked)} className="h-4 w-4 accent-[var(--color-rust-glow)]" />

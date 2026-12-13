@@ -55,12 +55,10 @@ export type Plan = {
 
 /** Where the character is in the recorded frames of these directions: the smallest box
     holding every frame. Measured on the small preview copy, then scaled up with a pixel or
-    two to spare, so it is quick even for 4K frames. With solid set, see-through pixels (a soft
-    ground shadow, glow) do not count, so the box ends at the feet rather than under the shadow. */
+    two to spare, so it is quick even for 4K frames. */
 const boundsCache = new WeakMap<Recording, Map<string, Plan['crop'] | null>>()
-export function bounds(rec: Recording, dirs: number[], solid = false): Plan['crop'] | null {
-  const key = dirs.join(',') + (solid ? 's' : '')
-  const min = solid ? 128 : 8
+export function bounds(rec: Recording, dirs: number[]): Plan['crop'] | null {
+  const key = dirs.join(',')
   let cache = boundsCache.get(rec)
   if (!cache) boundsCache.set(rec, (cache = new Map()))
   if (cache.has(key)) return cache.get(key)!
@@ -72,7 +70,7 @@ export function bounds(rec: Recording, dirs: number[], solid = false): Plan['cro
     const w = rec.frames * p
     for (let y = 0; y < p; y++)
       for (let x = 0; x < w; x++) {
-        if (data[(y * w + x) * 4 + 3] < min) continue
+        if (data[(y * w + x) * 4 + 3] < 8) continue
         const fx = x % p
         if (fx < x0) x0 = fx
         if (fx > x1) x1 = fx
@@ -99,7 +97,7 @@ export function plan(rec: Recording, base: string, a: Arrange): Plan {
   const all = rec.directions.map((_, i) => i)
   const dirs = a.dirs === 'all' ? all : [Math.min(a.dirs, all.length - 1)]
   const full = { x: 0, y: 0, w: rec.size, h: rec.size }
-  const box = a.crop === 'none' ? null : bounds(rec, dirs, a.crop === 'feet')
+  const box = a.crop === 'none' ? null : bounds(rec, dirs)
   const crop = !box ? full : a.crop === 'feet' ? { x: 0, y: 0, w: rec.size, h: box.y + box.h } : box
   const groups = a.split && dirs.length > 1 ? dirs.map((d) => [d]) : [dirs]
   const single = groups[0].length === 1

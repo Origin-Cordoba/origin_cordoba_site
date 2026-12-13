@@ -130,6 +130,8 @@ export class Stage {
   private fill = new THREE.HemisphereLight(0xffffff, 0x8a7a70, 1.4)
   private rim = new THREE.DirectionalLight(0xffffff, 0)
   private floor: THREE.Mesh
+  /** True while a loop is being recorded: the floor shadow stays hidden, so it never lands on the sheet. */
+  private recording = false
   private pivot = new THREE.Group() // turns the model for each direction
   private holder = new THREE.Group() // moves the model to undo root motion
   private model: THREE.Object3D | null = null
@@ -591,7 +593,7 @@ export class Stage {
     }
     this.pivot.rotation.y = this.yawFor(this.previewDir)
     this.controls.update()
-    this.floor.visible = !this.outline.on // the floor shadow would get an outline too
+    this.floor.visible = !this.outline.on && !this.recording // the floor shadow would get an outline too
     const crispView = !!this.pixelSize && this.pixelSize <= 512
     const ol = this.outline
     this.lines.render(this.renderer, this.scene, this.camera, { on: ol.on && ol.inner, width: ol.width, color: ol.color, creases: ol.on && ol.creases }, ol.width * (crispView ? 1 : this.outlineScale), this.grade)
@@ -693,6 +695,7 @@ export class Stage {
     const wasPlaying = this.playing
     const keepTime = this.time
     this.playing = false
+    this.recording = true
     this.floor.visible = false
     const total = slots.length
     const clipLen = this.clip?.duration ?? 1
@@ -753,7 +756,8 @@ export class Stage {
       linesRec.dispose()
       r.dispose()
       r.forceContextLoss()
-      this.floor.visible = true
+      this.recording = false
+      this.floor.visible = !this.outline.on
       this.playing = wasPlaying
       this.pose(keepTime)
     }
