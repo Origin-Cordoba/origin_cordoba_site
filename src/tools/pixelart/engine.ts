@@ -24,9 +24,9 @@ export type Options = {
   /** -100 to 100. */
   contrast: number
   saturation: number
-  removeBackground: boolean
-  /** How different from the background a colour must be to stay, 10 to 90. */
-  strength?: number
+  /** See-through mask from the background remover, one byte per source pixel (255 = keep).
+      Leave out to keep the whole image. */
+  mask?: Uint8Array | null
   outline: boolean
 }
 
@@ -91,44 +91,145 @@ export function adjust(d: Uint8ClampedArray, contrast: number, saturation: numbe
   }
 }
 
-/** Clear the background: the colour that surrounds the subject, flood-filled in from every
-    edge pixel that is close to the most common edge colour. */
-export function clearBackground(d: Uint8ClampedArray, w: number, h: number, tolerance = 42) {
-  // most common edge colour, bucketed so slight noise counts as one colour
-  const counts = new Map<number, { n: number; r: number; g: number; b: number }>()
-  const edge: number[] = []
-  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x)
-  for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1)
-  for (const p of edge) {
-    const i = p * 4
-    if (d[i + 3] < 128) continue
-    const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4)
-    const e = counts.get(k) ?? { n: 0, r: 0, g: 0, b: 0 }
-    e.n++; e.r += d[i]; e.g += d[i + 1]; e.b += d[i + 2]
-    counts.set(k, e)
+/** A copy of the image with the mask applied to its alpha. */
+export function masked(src: ImageData, mask: Uint8Array): ImageData {
+  const d = new Uint8ClampedArray(src.data)
+  for (let p = 0, i = 3; p < mask.length; p++, i += 4) d[i] = Math.min(d[i], mask[p])
+  return { width: src.width, height: src.height, data: d, colorSpace: 'srgb' } as ImageData
+}
+
+/** Find the background without AI, on the full-size image.
+
+    1. Picture the background: read the colours along all four edges (smoothed, so a subject
+       touching the edge does not throw it off) and blend them inwards. Every pixel gets the
+       background colour it would have if the subject were not there, so gradients, a wall
+       above a floor and uneven lighting all work.
+    2. Grow inwards from the edge: a pixel is background if it is close to its expected
+       background colour, or (if asked) is a darker shade of it, a soft shadow. Each pixel is compared
+       with its own expected colour, never with its neighbour, so the growth cannot creep
+       across the subject's soft edges.
+    3. Anything the growth could not reach stays, so holes inside the subject never open up.
+    4. Small specks left floating in the background are cleared too.
+
+    `strength` (10 to 90) is how far a colour may be from the background and still go.
+    `shadows` also clears darker shades of the background: turn it on for soft drop shadows,
+    leave it off when the subject has pale greys or shades of the background colour. */
+export function autoMask(src: ImageData, strength = 42, shadows = false): Uint8Array {
+  const { width: w, height: h, data: d } = src
+  const n = w * h
+  const mask = new Uint8Array(n).fill(255)
+  for (let p = 0; p < n; p++) if (d[p * 4 + 3] < 128) mask[p] = 0
+
+  // 1. edge colours, each a median over a short stretch so a subject touching the edge is outvoted
+  const line = (len: number, at: (k: number) => number) => {
+    const out = new Float32Array(len * 3)
+    const r = Math.max(2, Math.round(len * 0.04))
+    const buf: number[][] = [[], [], []]
+    for (let k = 0; k < len; k++) {
+      buf[0].length = buf[1].length = buf[2].length = 0
+      for (let j = Math.max(0, k - r); j <= Math.min(len - 1, k + r); j++) {
+        const i = at(j) * 4
+        buf[0].push(d[i]); buf[1].push(d[i + 1]); buf[2].push(d[i + 2])
+      }
+      for (let c = 0; c < 3; c++) { buf[c].sort((x, y) => x - y); out[k * 3 + c] = buf[c][buf[c].length >> 1] }
+    }
+    return out
   }
-  let best: { n: number; r: number; g: number; b: number } | null = null
-  for (const e of counts.values()) if (!best || e.n > best.n) best = e
-  if (!best) return
-  const br = best.r / best.n, bg = best.g / best.n, bb = best.b / best.n
-  const limit = tolerance * tolerance * 9
-  const seen = new Uint8Array(w * h)
+  const top = line(w, (x) => x), bottom = line(w, (x) => (h - 1) * w + x)
+  const left = line(h, (y) => y * w), right = line(h, (y) => y * w + w - 1)
+  const c00 = [0, 1, 2].map((c) => (top[c] + left[c]) / 2), c10 = [0, 1, 2].map((c) => (top[(w - 1) * 3 + c] + right[c]) / 2)
+  const c01 = [0, 1, 2].map((c) => (bottom[c] + left[(h - 1) * 3 + c]) / 2), c11 = [0, 1, 2].map((c) => (bottom[(w - 1) * 3 + c] + right[(h - 1) * 3 + c]) / 2)
+  // the expected background at (x, y): a Coons patch blended in from the four edges
+  const expected = (x: number, y: number, c: number) => {
+    const u = w > 1 ? x / (w - 1) : 0, v = h > 1 ? y / (h - 1) : 0
+    return (1 - v) * top[x * 3 + c] + v * bottom[x * 3 + c] + (1 - u) * left[y * 3 + c] + u * right[y * 3 + c]
+      - ((1 - u) * (1 - v) * c00[c] + u * (1 - v) * c10[c] + (1 - u) * v * c01[c] + u * v * c11[c])
+  }
+
+  // strength 42 (the default) lets through about the noise of a JPG backdrop, not a pale subject
+  const near = (strength * 0.45) ** 2 * 9
+  const isBackground = (p: number) => {
+    const i = p * 4
+    if (d[i + 3] < 128) return true
+    const x = p % w, y = (p - x) / w
+    const er = expected(x, y, 0), eg = expected(x, y, 1), eb = expected(x, y, 2)
+    if (dist(d[i], d[i + 1], d[i + 2], er, eg, eb) < near) return true
+    if (!shadows) return false
+    // a soft shadow: the same colour, only darker (every channel shrunk by about the same amount)
+    const kr = d[i] / Math.max(8, er), kg = d[i + 1] / Math.max(8, eg), kb = d[i + 2] / Math.max(8, eb)
+    const k = (kr + kg + kb) / 3
+    const spread = Math.max(Math.abs(kr - k), Math.abs(kg - k), Math.abs(kb - k))
+    return k > 0.35 && k < 1 && spread < 0.05 + strength / 900
+  }
+
+  // 2. grow from the edge
+  const seen = new Uint8Array(n)
   const stack: number[] = []
-  for (const p of edge) {
-    const i = p * 4
-    if (!seen[p] && (d[i + 3] < 128 || dist(d[i], d[i + 1], d[i + 2], br, bg, bb) < limit)) { seen[p] = 1; stack.push(p) }
-  }
+  const seed = (p: number) => { if (!seen[p] && isBackground(p)) { seen[p] = 1; mask[p] = 0; stack.push(p) } }
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x) }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1) }
   while (stack.length) {
     const p = stack.pop()!
-    d[p * 4 + 3] = 0
     const x = p % w, y = (p - x) / w
-    const next = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]
-    for (const q of next) {
-      if (q < 0 || seen[q]) continue
-      const i = q * 4
-      if (d[i + 3] < 128 || dist(d[i], d[i + 1], d[i + 2], br, bg, bb) < limit) { seen[q] = 1; stack.push(q) }
+    if (x > 0) seed(p - 1)
+    if (x < w - 1) seed(p + 1)
+    if (y > 0) seed(p - w)
+    if (y < h - 1) seed(p + w)
+  }
+
+  // 4. clear specks: kept areas smaller than 0.2% of the image
+  const label = new Uint8Array(n)
+  const minSize = Math.max(4, n * 0.002)
+  const comp: number[] = []
+  for (let p0 = 0; p0 < n; p0++) {
+    if (!mask[p0] || label[p0]) continue
+    comp.length = 0
+    comp.push(p0)
+    label[p0] = 1
+    for (let k = 0; k < comp.length; k++) {
+      const p = comp[k], x = p % w, y = (p - x) / w
+      if (x > 0 && mask[p - 1] && !label[p - 1]) { label[p - 1] = 1; comp.push(p - 1) }
+      if (x < w - 1 && mask[p + 1] && !label[p + 1]) { label[p + 1] = 1; comp.push(p + 1) }
+      if (y > 0 && mask[p - w] && !label[p - w]) { label[p - w] = 1; comp.push(p - w) }
+      if (y < h - 1 && mask[p + w] && !label[p + w]) { label[p + w] = 1; comp.push(p + w) }
+    }
+    if (comp.length < minSize) for (const p of comp) mask[p] = 0
+  }
+
+  // soften the edge by one pixel, so shrinking gives clean outlines instead of jaggies
+  const soft = new Uint8Array(mask)
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const p = y * w + x
+      if (!mask[p]) continue
+      const k = (mask[p - 1] ? 1 : 0) + (mask[p + 1] ? 1 : 0) + (mask[p - w] ? 1 : 0) + (mask[p + w] ? 1 : 0)
+      if (k < 4) soft[p] = 160 + k * 24
+    }
+  return soft
+}
+
+/** Turn the AI model's answer (a square map of how likely each pixel is the subject) into a
+    mask the size of the image. */
+export function aiMask(raw: Float32Array, size: number, w: number, h: number): Uint8Array {
+  let lo = Infinity, hi = -Infinity
+  for (let i = 0; i < raw.length; i++) { const v = raw[i]; if (v < lo) lo = v; if (v > hi) hi = v }
+  const span = hi - lo || 1
+  const out = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    const fy = ((y + 0.5) / h) * size - 0.5
+    const y0 = Math.max(0, Math.floor(fy)), y1 = Math.min(size - 1, y0 + 1), ty = Math.max(0, fy - y0)
+    for (let x = 0; x < w; x++) {
+      const fx = ((x + 0.5) / w) * size - 0.5
+      const x0 = Math.max(0, Math.floor(fx)), x1 = Math.min(size - 1, x0 + 1), tx = Math.max(0, fx - x0)
+      const v =
+        (raw[y0 * size + x0] * (1 - tx) + raw[y0 * size + x1] * tx) * (1 - ty) +
+        (raw[y1 * size + x0] * (1 - tx) + raw[y1 * size + x1] * tx) * ty
+      const p = (v - lo) / span
+      // a firm edge: below 0.3 goes, above 0.7 stays, a soft blend in between
+      out[y * w + x] = Math.max(0, Math.min(255, Math.round(((p - 0.3) / 0.4) * 255)))
     }
   }
+  return out
 }
 
 /** Pick `k` colours that represent the image well: k-means, seeded the k-means++ way with a
@@ -239,9 +340,8 @@ export function outline(d: Uint8ClampedArray, w: number, h: number, colour: Rgb)
 export function pixelate(src: ImageData, o: Options): Result {
   const w = Math.max(1, Math.min(o.width, src.width))
   const h = Math.max(1, Math.round((src.height / src.width) * w))
-  const d = shrink(src, w, h)
+  const d = shrink(o.mask ? masked(src, o.mask) : src, w, h)
   adjust(d, o.contrast, o.saturation)
-  if (o.removeBackground) clearBackground(d, w, h, o.strength ?? 42)
   let palette: Rgb[]
   if (o.palette === 'none') {
     for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 128 ? 0 : 255

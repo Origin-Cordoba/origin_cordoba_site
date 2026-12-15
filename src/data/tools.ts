@@ -412,7 +412,8 @@ export const tools: Tool[] = [
     faqs: [
       { q: 'What size should my pixel art be?', a: 'For a character or object in a game, 32 to 64 pixels wide is typical. For a scene or a portrait, 96 to 192 keeps more detail. Smaller sizes look chunkier and more retro.' },
       { q: 'Why does my result look noisy?', a: 'Busy photos have more detail than a tiny grid can hold. Try fewer colours, a smaller size, a little more contrast, or turn dithering off.' },
-      { q: 'Can I use it for game sprites?', a: 'Yes. Turn on Remove the background for a see-through PNG, add an outline, and download at true size. Then make a sprite sheet from it with the Sprite Sheet Maker or the 3D Model to Sprite Sheet tool.' },
+      { q: 'Can I use it for game sprites?', a: 'Yes. Set Background to Remove for a subject on a plain backdrop, or Remove with AI for photos and busy scenes, add an outline, and download at true size. Then make a sprite sheet from it with the Sprite Sheet Maker or the 3D Model to Sprite Sheet tool.' },
+      { q: 'How does the AI background remover work?', a: 'It runs a cut-out model on your own device, in the browser. The model is a one-time download of about 170 MB that your browser keeps, and the Sprite Sheet Maker uses the same one. Your image is never uploaded.' },
       privacyFaq,
       { q: 'Can I use a classic console palette?', a: 'Yes: PICO-8, Game Boy, Sweetie 16, Endesga 32 and 1-bit black and white are built in. Pick one under Colours and every pixel is matched to it.' },
     ],

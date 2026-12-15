@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { baseName, canvas, download, encode, loadImage } from '../lib/files'
 import { DropZone, ErrorNote, OpenAnother, Segmented, Spinner } from './shared'
-import { PALETTES, pixelate, type Options, type Result } from './pixelart/engine'
+import { PALETTES, autoMask, pixelate, type Options, type Result } from './pixelart/engine'
+import { aiCutout, download as downloadModel, isDownloaded, modelSize, type Model } from './pixelart/ai'
 import sceneUrl from '../assets/packs/fantasy-tanks/arcane-hero.webp'
 import spriteUrl from '../assets/demo/tank.webp'
 
@@ -33,6 +34,27 @@ async function readPixels(file: Blob) {
   return ctx.getImageData(0, 0, c.width, c.height)
 }
 
+/** The automatic background mask, worked out on a copy no bigger than 800 px for speed and
+    stretched back to the image's size. */
+function maskAuto(src: ImageData, strength: number, shadows: boolean) {
+  const k = Math.min(1, 800 / Math.max(src.width, src.height))
+  if (k === 1) return autoMask(src, strength, shadows)
+  const w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k))
+  const full = canvas(src.width, src.height)
+  full.getContext('2d')!.putImageData(src, 0, 0)
+  const c = canvas(w, h)
+  const ctx = c.getContext('2d', { willReadFrequently: true })!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(full, 0, 0, w, h)
+  const small = autoMask(ctx.getImageData(0, 0, w, h), strength, shadows)
+  const out = new Uint8Array(src.width * src.height)
+  for (let y = 0; y < src.height; y++) {
+    const sy = Math.min(h - 1, Math.floor(y * k)) * w
+    for (let x = 0; x < src.width; x++) out[y * src.width + x] = small[sy + Math.min(w - 1, Math.floor(x * k))]
+  }
+  return out
+}
+
 /** The result as a PNG, at its true size or enlarged by a whole number. */
 async function png(r: Result, scale: number) {
   const one = canvas(r.width, r.height)
@@ -58,9 +80,19 @@ export default function PixelArt() {
   const [dither, setDither] = useState<0 | 1 | 2>(0)
   const [contrast, setContrast] = useState(10)
   const [saturation, setSaturation] = useState(15)
-  const [removeBackground, setRemoveBackground] = useState(false)
-  const [outline, setOutline] = useState(false)
+  const [bgMode, setBgMode] = useState<'keep' | 'auto' | 'ai'>('keep')
   const [strength, setStrength] = useState(42)
+  const [shadows, setShadows] = useState(false)
+  const [model, setModel] = useState<Model>('general')
+  const [outline, setOutline] = useState(false)
+  // the AI model: is it in the browser yet, its size, a download in progress, a cut-out running
+  const [ready, setReady] = useState<Record<Model, boolean>>({ general: false, cartoon: false })
+  const [sizeMb, setSizeMb] = useState(0)
+  const [fetching, setFetching] = useState<number | null>(null)
+  const [thinking, setThinking] = useState(false)
+  const abort = useRef<AbortController | null>(null)
+  const [mask, setMask] = useState<Uint8Array | null>(null)
+  const aiCache = useRef(new Map<string, Uint8Array>())
 
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState('')
@@ -79,7 +111,8 @@ export default function PixelArt() {
       })
       // a sensible starting width: 96 px, or the image's own width if it is smaller
       setWidth(Math.max(MIN_W, Math.min(96, data.width)))
-      setRemoveBackground(false)
+      aiCache.current.clear()
+      setBgMode('keep')
       setOutline(false)
     } catch {
       setError('That file could not be opened as an image.')
@@ -100,14 +133,54 @@ export default function PixelArt() {
     }
   }
 
+  // is the chosen AI model already in the browser, and how big is it?
+  useEffect(() => {
+    if (bgMode !== 'ai') return
+    isDownloaded(model).then((ok) => setReady((r) => ({ ...r, [model]: ok }))).catch(() => {})
+    modelSize(model).then((b) => setSizeMb(Math.round(b / 1e6))).catch(() => {})
+  }, [bgMode, model])
+
+  // the see-through mask for the chosen background setting
+  useEffect(() => {
+    if (!src || bgMode === 'keep') return setMask(null)
+    let cancelled = false
+    if (bgMode === 'auto') {
+      const t = window.setTimeout(() => !cancelled && setMask(maskAuto(src, strength, shadows)), 60)
+      return () => { cancelled = true; window.clearTimeout(t) }
+    }
+    if (!ready[model]) return setMask(null)
+    const hit = aiCache.current.get(model)
+    if (hit) return setMask(hit)
+    setThinking(true)
+    aiCutout(src, model)
+      .then((m) => { aiCache.current.set(model, m); if (!cancelled) setMask(m) })
+      .catch((e) => !cancelled && setError(`The AI cut-out did not work here: ${(e as Error).message} Try Auto instead.`))
+      .finally(() => !cancelled && setThinking(false))
+    return () => { cancelled = true }
+  }, [src, bgMode, strength, shadows, model, ready])
+
+  const getModel = async () => {
+    setError('')
+    abort.current = new AbortController()
+    setFetching(0)
+    try {
+      await downloadModel(model, setFetching, abort.current.signal)
+      setReady((r) => ({ ...r, [model]: true }))
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setError((e as Error).message)
+    } finally {
+      setFetching(null)
+    }
+  }
+
   // redo the pixel art shortly after any setting changes
   useEffect(() => {
     if (!src) return
     const t = window.setTimeout(() => {
-      setResult(pixelate(src, { width, palette, colours, dither, contrast, saturation, removeBackground, outline, strength }))
+      setResult(pixelate(src, { width, palette, colours, dither, contrast, saturation, mask: bgMode === 'keep' ? null : mask, outline }))
     }, 40)
     return () => window.clearTimeout(t)
-  }, [src, width, palette, colours, dither, contrast, saturation, removeBackground, outline, strength])
+  }, [src, width, palette, colours, dither, contrast, saturation, bgMode, mask, outline])
 
   useEffect(() => {
     const c = view.current
@@ -233,20 +306,61 @@ export default function PixelArt() {
           </div>
 
           <div className="space-y-2">
-            <label className="flex items-start gap-2.5 text-sm">
-              <input type="checkbox" className="mt-0.5 h-4 w-4" checked={removeBackground} onChange={(e) => setRemoveBackground(e.target.checked)} />
-              <span><span className="font-semibold">Remove the background</span><span className="hint block">For a subject on a plain background: clears the colour around it, for a sprite.</span></span>
-            </label>
-            {removeBackground && (
-              <label className="grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-center gap-3 pl-6 text-sm font-semibold">
-                Strength
-                <input type="range" className="range" min={10} max={90} value={strength} onChange={(e) => setStrength(Number(e.target.value))} aria-label="Background removal strength" />
-                <span className="text-right font-normal text-bone-dim">{strength}</span>
-              </label>
-            )}
+            <div>
+              <span className="label">Background</span>
+              <Segmented
+                label="Background"
+                value={bgMode}
+                onChange={setBgMode}
+                options={[{ value: 'keep', label: 'Keep' }, { value: 'auto', label: 'Remove' }, { value: 'ai', label: 'Remove with AI' }]}
+              />
+              {bgMode === 'auto' && (
+                <div className="mt-2 space-y-1.5">
+                  <label className="grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm font-semibold">
+                    Strength
+                    <input type="range" className="range" min={10} max={90} value={strength} onChange={(e) => setStrength(Number(e.target.value))} aria-label="Background removal strength" />
+                    <span className="text-right font-normal text-bone-dim">{strength}</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-sm font-semibold">
+                    <input type="checkbox" className="h-4 w-4" checked={shadows} onChange={(e) => setShadows(e.target.checked)} />
+                    Also remove soft shadows
+                  </label>
+                  <p className="hint">Best for a subject on a plain or gradient background. Raise the strength if bits of background stay; lower it if the subject loses parts. For busy photos, use AI.</p>
+                </div>
+              )}
+              {bgMode === 'ai' && (
+                <div className="mt-2 space-y-2">
+                  <select className="field" value={model} onChange={(e) => setModel(e.target.value as Model)} aria-label="AI model">
+                    <option value="general">For photos and renders</option>
+                    <option value="cartoon">For drawings and cartoons</option>
+                  </select>
+                  {!ready[model] && fetching === null && (
+                    <div className="space-y-2">
+                      <p className="hint">Finds the subject in busy photos and scenes. The model is a one-time {sizeMb ? `${sizeMb} MB ` : ''}download, kept in your browser and shared with the Sprite Sheet Maker.</p>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={getModel}>Download the AI model</button>
+                    </div>
+                  )}
+                  {fetching !== null && (
+                    <div className="space-y-1.5">
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--hover)]" role="progressbar" aria-label="Downloading the AI model" aria-valuenow={Math.round(fetching * 100)} aria-valuemin={0} aria-valuemax={100}>
+                        <div className="h-full rounded-full bg-[var(--color-bone)] transition-[width]" style={{ width: `${fetching * 100}%` }} />
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-bone-dim">Downloading, {Math.round(fetching * 100)}%</span>
+                        <button type="button" className="font-semibold underline underline-offset-4" onClick={() => abort.current?.abort()}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                  {ready[model] && thinking && (
+                    <p className="flex items-center gap-2 text-sm text-bone-dim"><Spinner /> Finding the subject…</p>
+                  )}
+                  {ready[model] && !thinking && <p className="hint">Runs on your device. Nothing is uploaded.</p>}
+                </div>
+              )}
+            </div>
             <label className="flex items-start gap-2.5 text-sm">
               <input type="checkbox" className="mt-0.5 h-4 w-4" checked={outline} onChange={(e) => setOutline(e.target.checked)} />
-              <span><span className="font-semibold">Outline</span><span className="hint block">A one-pixel line around anything see-through.</span></span>
+              <span><span className="font-semibold">Outline</span><span className="hint block">A one-pixel line around the subject, once the background is gone.</span></span>
             </label>
           </div>
         </div>
