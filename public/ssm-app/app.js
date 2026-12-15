@@ -200,8 +200,10 @@
     $('#clipFacts').textContent = facts.join(', ');
     // a clip that is already pixel art: keep it exactly as drawn, unless the person changes it
     const pg = m.pixel_grid;
+    S.pixelArt = !!pg;
     $('#pixelNote').hidden = !pg;
     $('#origImg').classList.toggle('pix', !!pg);
+    fitPix($('#origImg'));
     $('#clipThumb').style.imageRendering = pg ? 'pixelated' : '';
     if (pg) {
       $('#pixelNote').textContent = pg.scale > 1
@@ -408,6 +410,7 @@
     }
     $('#hardAlphaHint').hidden = !pixel;
     $('#cutImg').classList.toggle('pix', pixel);
+    fitPix($('#cutImg'));
     updateSizeHint();
   }
   $('#resize').addEventListener('change', () => { resizeByLook = false; });
@@ -533,7 +536,10 @@
       : 'Background kept. Choose a background option to cut the character out.';
     if (radio('style') === 'pixel') {
       const h = radio('size') === 'orig' ? 'full size' : `${radio('size')} px tall`;
-      t += ` Shown as pixel art with ${radio('colours')} colours at ${h}, enlarged so you can see it.`;
+      const pal = $('#pixelPalette').value;
+      const cols = pal === 'source' ? "the clip's own colours"
+        : pal === 'auto' ? `${radio('colours')} colours` : `the ${$('#pixelPalette').selectedOptions[0].textContent} palette`;
+      t += ` Shown as pixel art with ${cols} at ${h}, enlarged so you can see it.`;
     }
     $('#previewInfo').textContent = t;
     qualityTip();
@@ -548,7 +554,8 @@
     const h = busyScene ? 0 : (S.charH || 0), tips = [];
     const cw = +$('#cellW').value, ch = +$('#cellH').value;
     const target = cw > 0 && ch > 0 ? ch : (radio('size') === 'orig' ? 0 : +radio('size'));
-    if (h && h < SMALL_CLIP) {
+    // pixel art rebuilt on its own grid is small on purpose and has exact edges
+    if (h && h < SMALL_CLIP && !S.pixelArt) {
       tips.push(`This character is only about ${h} px tall in the clip, so a few edge pixels may keep a little background colour. ` +
         'The eraser and Magic erase in the editor clean them up quickly. A larger, sharper copy of the clip gives cleaner edges.');
     }
@@ -675,6 +682,23 @@
   $('#pickRemove').addEventListener('click', () => startPick('remove'));
   $('#pickKeep').addEventListener('click', () => startPick('keep'));
   $('#pickCancel').addEventListener('click', stopPick);
+
+  // Pixel art is enlarged to fill its box.  From 4 times up it uses a whole number, so every
+  // pixel is the same size; below that it fills the box exactly.  The image keeps its own
+  // box, so clicks still map to pixels.
+  function fitPix(img) {
+    const f = img.parentElement, w = img.naturalWidth, h = img.naturalHeight;
+    let k = img.classList.contains('pix') && w && h && f
+      ? Math.min((f.clientWidth - 24) / w, (f.clientHeight - 24) / h) : 0;
+    if (k >= 4) k = Math.floor(k);
+    img.style.width = k > 1 ? `${Math.round(w * k)}px` : '';
+    img.style.height = k > 1 ? `${Math.round(h * k)}px` : '';
+  }
+  $$('.frame img').forEach((img) => img.addEventListener('load', () => fitPix(img)));
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver((es) => es.forEach((e) => { const img = e.target.querySelector('img'); if (img) fitPix(img); }));
+    $$('.frame').forEach((f) => ro.observe(f));
+  }
 
   function samplePixel(img, ev) {
     const r = img.getBoundingClientRect();
