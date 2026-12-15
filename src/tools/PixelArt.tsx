@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
+import { Download, Pencil, Check } from 'lucide-react'
 import { baseName, canvas, download, encode, loadImage } from '../lib/files'
 import { DropZone, ErrorNote, OpenAnother, Segmented, Spinner } from './shared'
 import { PALETTES, autoMask, detectGrid, looksFlat, pixelate, unscale, type Grid, type Options, type Result } from './pixelart/engine'
+import { EditLayer, compose } from './pixelart/edits'
+import PixelEditor from './pixelart/PixelEditor'
 import { aiCutout, download as downloadModel, isDownloaded, modelSize, type Model } from './pixelart/ai'
 import sceneUrl from '../assets/packs/fantasy-tanks/arcane-hero.webp'
 import spriteUrl from '../assets/demo/tank.webp'
@@ -102,6 +104,19 @@ export default function PixelArt() {
 
   const [result, setResult] = useState<Result | null>(null)
   const [busy, setBusy] = useState('')
+  // hand edits, kept per size so going back to a size brings its edits back
+  const [editing, setEditing] = useState(false)
+  const layers = useRef(new Map<string, EditLayer>())
+  const [rev, setRev] = useState(0)
+  const layerKey = result ? `${result.width}x${result.height}` : ''
+  const layer = useMemo(() => {
+    if (!layerKey) return null
+    let l = layers.current.get(layerKey)
+    if (!l) { l = new EditLayer(); layers.current.set(layerKey, l) }
+    return l
+  }, [layerKey])
+  const art = useMemo(() => (result ? compose(result, layer) : null), [result, layer, rev]) // eslint-disable-line react-hooks/exhaustive-deps
+  const edited = !!layer && layer.size > 0
   const view = useRef<HTMLCanvasElement>(null)
 
   const open = async (file: Blob, fileName: string) => {
@@ -128,6 +143,9 @@ export default function PixelArt() {
       setContrast(n ? 0 : 10)
       setSaturation(n ? 0 : 15)
       aiCache.current.clear()
+      layers.current.clear()
+      setRev((r) => r + 1)
+      setEditing(false)
       setBgMode('keep')
       setOutline(false)
     } catch {
@@ -202,26 +220,26 @@ export default function PixelArt() {
 
   useEffect(() => {
     const c = view.current
-    if (!c || !result) return
-    c.width = result.width
-    c.height = result.height
-    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(result.data), result.width, result.height), 0, 0)
-  }, [result])
+    if (!c || !art) return
+    c.width = art.width
+    c.height = art.height
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(art.data), art.width, art.height), 0, 0)
+  }, [art, editing])
 
   // enlarged download: the smallest whole number that reaches about 1024 px on the long side
   const bigScale = result ? Math.max(2, Math.ceil(1024 / Math.max(result.width, result.height))) : 8
   const save = async (what: string, scale: number) => {
-    if (!result) return
+    if (!art) return
     setBusy(what)
     try {
-      download(await png(result, scale), `${baseName(name)}_pixel${scale > 1 ? `@${scale}x` : ''}.png`)
+      download(await png(art, scale), `${baseName(name)}_pixel${scale > 1 ? `@${scale}x` : ''}.png`)
     } finally {
       setBusy('')
     }
   }
   const savePalette = () => {
-    if (!result) return
-    download(new Blob([result.palette.map(hexOf).join('\n') + '\n'], { type: 'text/plain' }), `${baseName(name)}_palette.hex`)
+    if (!art) return
+    download(new Blob([art.palette.map(hexOf).join('\n') + '\n'], { type: 'text/plain' }), `${baseName(name)}_palette.hex`)
   }
 
   const height = useMemo(() => (src ? Math.max(1, Math.round((src.height / src.width) * Math.min(width, src.width))) : 0), [src, width])
@@ -255,28 +273,41 @@ export default function PixelArt() {
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* result */}
-        <figure className="card flex flex-col gap-3 p-4">
-          <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="label m-0">Pixel art</span>
-            <span className="hint">
-              {result ? `${result.width} × ${result.height} px, ${result.palette.length} colours` : `${Math.min(width, src.width)} × ${height} px`}
+        <figure className="card flex min-w-0 flex-col gap-3 p-4">
+          <figcaption className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-baseline gap-3">
+              <span className="label m-0">{editing ? 'Edit pixels' : 'Pixel art'}</span>
+              <span className="hint">
+                {art ? `${art.width} × ${art.height} px, ${art.palette.length} colours` : `${Math.min(width, src.width)} × ${height} px`}
+                {edited && !editing ? `, ${layer!.size} px edited by hand` : ''}
+              </span>
             </span>
+            <button type="button" className={`btn btn-sm ${editing ? 'btn-primary' : 'btn-secondary'}`} disabled={!art} onClick={() => setEditing((e) => !e)}>
+              {editing ? <Check className="h-4 w-4" aria-hidden="true" /> : <Pencil className="h-4 w-4" aria-hidden="true" />}
+              {editing ? 'Done editing' : 'Edit pixels'}
+            </button>
           </figcaption>
-          <div className="checker flex min-h-72 flex-1 items-center justify-center overflow-hidden rounded-[20px] p-4">
-            <canvas
-              ref={view}
-              role="img"
-              aria-label="The pixel art result"
-              className="h-auto max-h-[34rem] w-full max-w-full object-contain [image-rendering:pixelated]"
-              style={{ aspectRatio: `${Math.min(width, src.width)} / ${height}` }}
-            />
-          </div>
-          {result && result.palette.length <= 64 && (
-            <div className="flex flex-wrap gap-1" aria-label="Colours used">
-              {result.palette.map((c) => (
-                <span key={hexOf(c)} title={`#${hexOf(c)}`} className="h-5 w-5 rounded-[6px] border border-outline" style={{ background: `#${hexOf(c)}` }} />
-              ))}
-            </div>
+          {editing && art && layer ? (
+            <PixelEditor art={art} layer={layer} onChange={() => setRev((r) => r + 1)} />
+          ) : (
+            <>
+              <div className="checker flex min-h-72 flex-1 items-center justify-center overflow-hidden rounded-[20px] p-4">
+                <canvas
+                  ref={view}
+                  role="img"
+                  aria-label="The pixel art result"
+                  className="h-auto max-h-[34rem] w-full max-w-full object-contain [image-rendering:pixelated]"
+                  style={{ aspectRatio: `${Math.min(width, src.width)} / ${height}` }}
+                />
+              </div>
+              {art && art.palette.length <= 64 && (
+                <div className="flex flex-wrap gap-1" aria-label="Colours used">
+                  {art.palette.map((c) => (
+                    <span key={hexOf(c)} title={`#${hexOf(c)}`} className="h-5 w-5 rounded-[6px] border border-outline" style={{ background: `#${hexOf(c)}` }} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </figure>
 
@@ -298,6 +329,9 @@ export default function PixelArt() {
               <span className="text-right text-sm font-semibold">{Math.min(width, src.width)} px</span>
             </div>
             <p className="hint mt-1.5">Pixels wide. Sprites are usually 32 to 64; scenes 96 to 192.</p>
+            {[...layers.current].some(([, l]) => l.size > 0) && (
+              <p className="hint mt-1.5">Hand edits belong to the size they were made at. Change the size and they are set aside; they come back when you return to that size.</p>
+            )}
             <div className="mt-2">
               <Segmented label="How to shrink" value={sharp ? 'sharp' : 'smooth'} onChange={(v) => setSharp(v === 'sharp')} options={[{ value: 'sharp', label: 'Sharp' }, { value: 'smooth', label: 'Smooth' }]} />
               <p className="hint mt-1.5">{sharp ? 'Keeps the most common colour in each spot: hard edges, best for drawings, cartoons and pixel art.' : 'Blends each spot into one colour: best for photos and renders.'}</p>
