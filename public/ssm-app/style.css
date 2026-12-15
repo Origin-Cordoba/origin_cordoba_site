@@ -168,6 +168,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
        border-left: 3px solid var(--line-strong); }
 .sub-label { font-size: .85rem; font-weight: 600; margin: 0 0 6px; }
 .sub .seg + .sub-label { margin-top: 12px; }
+label.sub-label { display: block; }
+.sub select + .sub-label { margin-top: 12px; }
+.sub .hint + .check { margin-top: 10px; }
 .sub .seg { background: var(--surface); }
 .seg.off span { opacity: .5; }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line-strong);

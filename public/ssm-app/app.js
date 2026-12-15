@@ -370,6 +370,9 @@
     $('#pixelOpts').hidden = !pixel;
     $('#edgesHint').textContent = EDGE_HINTS[radio('edges')];
     $('#ditherHint').textContent = DITHER_HINTS[radio('dither')];
+    const preset = $('#pixelPalette').value !== 'auto';     // a classic palette sets its own colours
+    $('#coloursSeg').hidden = preset;
+    $('#coloursLabel').hidden = preset;
     const ha = $('#hardAlpha');
     if (pixel) {
       if (!ha.disabled) ha.dataset.before = ha.checked ? '1' : '0';
@@ -387,6 +390,8 @@
   $('#resize').addEventListener('change', () => { resizeByLook = false; });
   ['style', 'edges', 'colours', 'dither'].forEach((n) => $$(`input[name="${n}"]`).forEach((r) =>
     r.addEventListener('change', () => { applyLook(); schedulePreview(); })));
+  ['#pixelPalette', '#pixelEdges', '#pixelCleanup', '#pixelBoost'].forEach((id) =>
+    $(id).addEventListener('change', () => { applyLook(); schedulePreview(); }));
   applyLook();                       // the browser may have kept choices from the last visit
   const ALIGN_HINTS = {
     static: 'Keeps the original framing. Best for clips that walk on the spot.',
@@ -434,6 +439,10 @@
     if (pixel) {
       fd.append('palette_size', radio('colours'));
       fd.append('dither', radio('dither'));
+      fd.append('pixel_palette', val('#pixelPalette'));
+      fd.append('pixel_edges', chk('#pixelEdges'));
+      fd.append('pixel_cleanup', chk('#pixelCleanup'));
+      fd.append('pixel_boost', chk('#pixelBoost'));
     } else {
       fd.append('soft_edges', radio('edges') === 'soft' ? '1' : '0');
     }

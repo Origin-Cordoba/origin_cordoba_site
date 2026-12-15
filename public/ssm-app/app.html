@@ -116,8 +116,17 @@
           <p class="hint" id="edgesHint">A clean cut around the character. Right for most sprites.</p>
         </div>
         <div class="sub" id="pixelOpts" hidden>
+          <label class="sub-label" for="pixelPalette">Palette</label>
+          <select id="pixelPalette">
+            <option value="auto" selected>From the clip</option>
+            <option value="pico-8">PICO-8</option>
+            <option value="game-boy">Game Boy</option>
+            <option value="sweetie-16">Sweetie 16</option>
+            <option value="endesga-32">Endesga 32</option>
+            <option value="1-bit">1-bit</option>
+          </select>
           <p class="sub-label" id="coloursLabel">Colours</p>
-          <div class="seg" role="radiogroup" aria-labelledby="coloursLabel">
+          <div class="seg" role="radiogroup" aria-labelledby="coloursLabel" id="coloursSeg">
             <label><input type="radio" name="colours" value="8"><span>8</span></label>
             <label><input type="radio" name="colours" value="16" checked><span>16</span></label>
             <label><input type="radio" name="colours" value="32"><span>32</span></label>
@@ -130,6 +139,10 @@
             <label><input type="radio" name="dither" value="diffusion"><span>Smooth</span></label>
           </div>
           <p class="hint" id="ditherHint">Flat areas of colour, the classic pixel-art look.</p>
+          <label class="check"><input type="checkbox" id="pixelEdges" checked> Shaded edges, lit from the top left</label>
+          <label class="check"><input type="checkbox" id="pixelCleanup" checked> Clean up stray pixels</label>
+          <label class="check"><input type="checkbox" id="pixelBoost" checked> Colour boost</label>
+          <p class="hint">Shaded edges outline the character with darker and lighter shades of its own colours, the way pixel artists do.</p>
         </div>
       </fieldset>
 

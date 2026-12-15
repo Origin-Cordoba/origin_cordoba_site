@@ -51,7 +51,7 @@ from app_errors import UserError, public_message
 from align import ALIGN_MODES
 from background import parse_color
 from loader import load_animation, probe_clip, resample_uniform, save_frames
-from pixelart import DITHERS, preview_frames
+from pixelart import DITHERS, PRESETS, preview_frames
 from pipeline import analyze_clip, run_pipeline, run_sheet_pipeline
 from resample import METHODS as RESIZE_METHODS
 from restore import DEBLURRERS, DENOISERS
@@ -196,7 +196,13 @@ def _style(form):
     dither = form.get("dither", "ordered")
     if dither not in DITHERS:
         raise UserError(f"Unknown dithering option '{dither}'")
-    return dict(style="pixel", palette_size=n, dither=dither)
+    preset = form.get("pixel_palette", "auto")
+    if preset != "auto" and preset not in PRESETS:
+        raise UserError(f"Unknown palette '{preset}'")
+    return dict(style="pixel", palette_size=n, dither=dither, preset=preset,
+                boost=form.get("pixel_boost", "1") == "1",
+                cleanup=form.get("pixel_cleanup", "1") == "1",
+                edges=form.get("pixel_edges", "1") == "1")
 
 
 def _pixelate(frames, form, max_side):
@@ -205,7 +211,9 @@ def _pixelate(frames, form, max_side):
     if st["style"] != "pixel":
         return frames, None
     out, pal = preview_frames(frames, target_h=_num(form, "cell_h", 0, int) or None,
-                              n=st["palette_size"], dither=st["dither"], max_side=max_side)
+                              n=st["palette_size"], dither=st["dither"], max_side=max_side,
+                              preset=st["preset"], boost=st["boost"], cleanup=st["cleanup"],
+                              edges=st["edges"])
     return out, pal
 
 

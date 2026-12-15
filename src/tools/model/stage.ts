@@ -9,6 +9,7 @@ import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { LinePass, NO_GRADE, type Grade } from './lines'
+import { kmeans, paletteFor, prepare, stylize, type PixelStyle, type Rgb } from '../pixelart/engine'
 export type { Grade } from './lines'
 
 export type Shading = 'original' | 'toon' | 'unlit'
@@ -46,7 +47,8 @@ export type RecordOptions = {
   size: number
   directions: 1 | 4 | 8
   pixel: boolean
-  colours: number // 0 = keep all colours
+  /** The pixel-art look (palette, dithering, clean-up, shaded edges), when pixel is on. */
+  style: PixelStyle | null
   outline: Outline
   normals: boolean
 }
@@ -68,6 +70,8 @@ export type Recording = {
   preview: HTMLCanvasElement
   previewNormal: HTMLCanvasElement | null
   previewSize: number
+  /** The pixel-art palette every frame shares, for the palette download. */
+  palette: Rgb[] | null
 }
 
 /** The biggest sheet page we draw, in pixels a side. Browsers allow 16384, but a page
@@ -160,6 +164,9 @@ export class Stage {
   lighting: Lighting = { turn: 35, height: 40, strength: 2.2, ambient: 1.4, color: '#ffffff', fillColor: '#ffffff', rim: 0, rimColor: '#ffffff' }
   grade: Grade = { ...NO_GRADE }
   pixelSize = 0 // when set, the preview draws at this many pixels, crisp
+  pixelStyle: PixelStyle | null = null // the pixel-art look, shown live in a crisp preview
+  private livePalette: Rgb[] | null = null
+  private liveTick = 0
   /** The outline is drawn on the finished frames; the preview shows it live. */
   outline: Outline = { on: false, width: 2, color: '#1a1410', inner: true, creases: false }
   private lines = new LinePass()
@@ -609,7 +616,35 @@ export class Stage {
       this.overlay.style.display = 'none'
       gl.style.opacity = '1'
     }
+    if (crispView && this.pixelStyle) this.liveLook(gl)
+    else this.livePalette = null
     this.onFrame?.()
+  }
+
+  /** The pixel-art look on the live preview: the same steps as a recording, with the palette
+      picked again every so often from what is on screen (a recording picks one for all frames). */
+  private liveLook(gl: HTMLCanvasElement) {
+    const style = this.pixelStyle!
+    const w = this.overlay.width, h = this.overlay.height
+    const o = this.overlay.getContext('2d', { willReadFrequently: true })!
+    if (!this.outline.on) {
+      o.clearRect(0, 0, w, h)
+      o.drawImage(gl, 0, 0)
+    }
+    const img = o.getImageData(0, 0, w, h)
+    prepare(img.data, style.boost)
+    if (style.palette === 'auto') {
+      if (!this.livePalette || this.livePalette.length > style.colours || this.liveTick++ % 45 === 0) this.livePalette = kmeans(img.data, style.colours)
+    } else this.livePalette = paletteFor(style, img.data)
+    stylize(img.data, w, h, style, this.livePalette)
+    o.putImageData(img, 0, 0)
+    this.overlay.style.display = 'block'
+    gl.style.opacity = '0'
+  }
+
+  /** Forget the live palette, so the next frame picks a fresh one (after a setting changes). */
+  refreshLook() {
+    this.livePalette = null
   }
 
   get time() {
@@ -699,7 +734,26 @@ export class Stage {
     this.floor.visible = false
     const total = slots.length
     const clipLen = this.clip?.duration ?? 1
+    const style = o.pixel ? o.style : null
+    let palette: Rgb[] | null = null
     try {
+      // one palette for every frame, so colours never flicker: picked from a spread of frames
+      if (style && style.palette !== 'none') {
+        const picks = Array.from({ length: Math.min(slots.length, 12) }, (_, k) => slots[Math.floor((k * slots.length) / Math.min(slots.length, 12))])
+        const parts: Uint8ClampedArray[] = []
+        for (const sl of picks) {
+          this.pivot.rotation.y = this.yawFor(sl.dir)
+          this.pose(this.clip ? (clipLen * sl.i) / o.frames : 0)
+          this.scene.overrideMaterial = null
+          linesRec.render(r, this.scene, this.camera, { on: o.outline.on && o.outline.inner, width: o.outline.width, color: o.outline.color, creases: o.outline.on && o.outline.creases }, o.outline.width * step, this.grade)
+          this.toCell(rawCtx, r.domElement, o)
+          parts.push(rawCtx.getImageData(0, 0, o.size, o.size).data)
+        }
+        const all = new Uint8ClampedArray(parts.reduce((a, b) => a + b.length, 0))
+        let at = 0
+        for (const p of parts) { all.set(p, at); at += p.length }
+        palette = paletteFor(style, all)
+      }
       for (let n = 0; n < slots.length; n++) {
         const sl = slots[n]
         if (sl.page !== pageNo) {
@@ -724,6 +778,11 @@ export class Stage {
         cellCtx.clearRect(0, 0, o.size, o.size)
         if (o.outline.on) drawOutlined(cellCtx, raw, o.size, o.size, o.outline.width, o.outline.color, o.pixel)
         else cellCtx.drawImage(raw, 0, 0)
+        if (style) {
+          const img = cellCtx.getImageData(0, 0, o.size, o.size)
+          stylize(img.data, o.size, o.size, style, palette)
+          cellCtx.putImageData(img, 0, 0)
+        }
         page!.getContext('2d')!.drawImage(cell, sl.x, sl.y)
         pctx.drawImage(cell, sl.i * previewSize, sl.dir * previewSize, previewSize, previewSize)
 
@@ -774,10 +833,11 @@ export class Stage {
       preview,
       previewNormal,
       previewSize,
+      palette,
     }
   }
 
-  /** Copy one rendered frame to the frame size, with the pixel art clean-up. */
+  /** Copy one rendered frame to the frame size; for pixel art, with hard edges. */
   private toCell(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, o: RecordOptions) {
     const s = o.size
     ctx.clearRect(0, 0, s, s)
@@ -785,23 +845,9 @@ export class Stage {
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(src, 0, 0, s, s)
     if (!o.pixel) return
+    // hard edges and the colour boost here; the palette is applied after the outline
     const img = ctx.getImageData(0, 0, s, s)
-    const d = img.data
-    const levels = o.colours
-    for (let p = 0; p < s * s; p++) {
-      const a = d[p * 4 + 3]
-      if (a < 128) {
-        d[p * 4 + 3] = 0
-        continue
-      }
-      for (let c = 0; c < 3; c++) {
-        // undo the darkening of half-transparent edges, then reduce the colours
-        let v = a < 255 ? Math.min(255, (d[p * 4 + c] * 255) / a) : d[p * 4 + c]
-        if (levels) v = Math.round((Math.round((v / 255) * (levels - 1)) / (levels - 1)) * 255)
-        d[p * 4 + c] = v
-      }
-      d[p * 4 + 3] = 255
-    }
+    prepare(img.data, !!o.style?.boost)
     ctx.putImageData(img, 0, 0)
   }
 

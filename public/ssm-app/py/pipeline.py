@@ -168,7 +168,8 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
                        resize="lanczos", alpha_threshold=None, loop_detect=True,
                        playback_fps=None, collapse_holds=None, want_source=False,
                        style="original", palette_size=16, dither="ordered", progress=None,
-                       all_frames=False, **pipeline_kw):
+                       all_frames=False, preset="auto", boost=True, cleanup=True, edges=True,
+                       **pipeline_kw):
     """load -> merge held poses -> loop detect and trim -> run_pipeline on the whole
     cycle -> sample N -> align and crop -> fit to cell -> pack.
 
@@ -280,7 +281,8 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
     if style == "pixel":
         if progress:
             progress(0.9, "Making the pixel-art palette")
-        cells, palette = quantize_cells(cells, int(palette_size), dither)
+        cells, palette = quantize_cells(cells, int(palette_size), dither, preset=preset,
+                                        boost=boost, cleanup=cleanup, edges=edges)
     if progress:
         progress(0.95, "Packing the sheet")
 
@@ -306,7 +308,8 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
                       extrude=bool(extrude), loop_detect=bool(loop_detect),
                       collapse_holds=bool(merged), merged_frames=int(merged),
                       cycle_seconds=cycle_s, pipeline=info, style=style,
-                      **(dict(palette_size=int(palette_size), dither=dither,
+                      **(dict(palette_size=int(palette_size), dither=dither, preset=preset,
+                              boost=bool(boost), cleanup=bool(cleanup), shaded_edges=bool(edges),
                               palette=pal_hex(palette)) if palette is not None else {})),
         edited_frames=[],
         warnings=notes)

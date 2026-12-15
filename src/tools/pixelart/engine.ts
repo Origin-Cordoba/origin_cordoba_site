@@ -367,3 +367,133 @@ export function pixelate(src: ImageData, o: Options): Result {
   }
   return { width: w, height: h, data: d, palette }
 }
+
+/* ---------------------------------------------------------------- the pixel-art look
+   Shared by the tools that make sprites (the 3D tool here, the same recipe in the Sprite
+   Sheet Maker): what turns "a small picture" into something that reads as pixel art. */
+
+export type PixelStyle = {
+  /** 'auto' picks `colours` colours from the art; a name uses that palette; 'none' keeps every colour. */
+  palette: Options['palette']
+  colours: number
+  dither: 0 | 1 | 2
+  /** A little more contrast and colour first, so the palette is not muddy. */
+  boost: boolean
+  /** Remove lone pixels that make the art look noisy rather than hand-placed. */
+  cleanup: boolean
+  /** Darken the outermost pixels with a shade of their own colour ("sel-out"), instead of a flat black line. */
+  shadeEdges: boolean
+}
+
+export const DEFAULT_STYLE: PixelStyle = { palette: 'auto', colours: 16, dither: 0, boost: true, cleanup: true, shadeEdges: true }
+
+/** Hard edges: alpha becomes 0 or 255, and half-transparent edge colours are brightened back
+    to what they were before they were blended with nothing. Then the optional boost. */
+export function prepare(d: Uint8ClampedArray, boost: boolean) {
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3]
+    if (a < 128) { d[i] = d[i + 1] = d[i + 2] = d[i + 3] = 0; continue }
+    if (a < 255) { d[i] = Math.min(255, (d[i] * 255) / a); d[i + 1] = Math.min(255, (d[i + 1] * 255) / a); d[i + 2] = Math.min(255, (d[i + 2] * 255) / a) }
+    d[i + 3] = 255
+  }
+  if (boost) adjust(d, 12, 22)
+}
+
+/** The palette a style asks for, picked from `sample` (prepared pixels) when it is 'auto'. */
+export function paletteFor(style: PixelStyle, sample: Uint8ClampedArray): Rgb[] | null {
+  if (style.palette === 'none') return null
+  if (style.palette === 'auto') return kmeans(sample, style.colours)
+  return PALETTES[style.palette].colours.map((c) => [...c] as Rgb)
+}
+
+/** Remove lone pixels: an opaque pixel that matches none of its four neighbours takes the
+    colour most of them share (3 or more), and a single pixel with nothing around it goes. */
+export function cleanup(d: Uint8ClampedArray, w: number, h: number) {
+  const src = new Uint8ClampedArray(d)
+  const key = (p: number) => (src[p * 4 + 3] ? ((src[p * 4] << 16) | (src[p * 4 + 1] << 8) | src[p * 4 + 2]) : -1)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x
+      const me = key(p)
+      if (me < 0) continue
+      const nb = [x > 0 ? key(p - 1) : -1, x < w - 1 ? key(p + 1) : -1, y > 0 ? key(p - w) : -1, y < h - 1 ? key(p + w) : -1]
+      if (nb.includes(me)) continue
+      if (nb.every((k) => k < 0)) { d[p * 4 + 3] = 0; continue }
+      for (const k of nb) {
+        if (k < 0) continue
+        if (nb.filter((j) => j === k).length >= 3) {
+          d[p * 4] = k >> 16; d[p * 4 + 1] = (k >> 8) & 255; d[p * 4 + 2] = k & 255
+          break
+        }
+      }
+    }
+}
+
+/** Sel-out, lit from the top left: every opaque pixel on the edge of the shape (touching
+    see-through, side by side) is reshaded with its own colour. Edges facing away from the
+    light (right and bottom) get a darker shade, edges facing it (top and left) a lighter one,
+    which is how pixel artists outline. With a palette, the shades come from the palette;
+    a colour with no darker (or lighter) palette neighbour is left alone. */
+/** Hue (0 to 360) and saturation (0 to 1) of a colour. */
+function hueSat(r: number, g: number, b: number): [number, number] {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn
+  if (!mx || c < 1) return [0, 0]
+  let hue = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4
+  hue *= 60
+  if (hue < 0) hue += 360
+  // dark colours count as grey: their saturation is not visible
+  return [hue, (c / mx) * Math.min(1, mx / 60)]
+}
+
+export function shadeEdges(d: Uint8ClampedArray, w: number, h: number, palette: Rgb[] | null) {
+  const solid = new Uint8Array(w * h)
+  for (let p = 0; p < w * h; p++) solid[p] = d[p * 4 + 3] ? 1 : 0
+  const lumOf = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 * b
+  const cache = new Map<number, Rgb | null>()
+  const shade = (r: number, g: number, b: number, dark: boolean): Rgb | null => {
+    const key = ((r << 16) | (g << 8) | b) * 2 + (dark ? 1 : 0)
+    if (cache.has(key)) return cache.get(key)!
+    const lum = lumOf(r, g, b)
+    // the wanted shade: darker and a touch cooler, or lighter and a touch warmer
+    const t: Rgb = dark ? [r * 0.55, g * 0.55, b * 0.6 + 10] : [r + (255 - r) * 0.3 + 6, g + (255 - g) * 0.3, b + (255 - b) * 0.25]
+    let out: Rgb | null = null
+    if (palette && palette.length > 1) {
+      let bd = Infinity
+      const [sh, ss] = hueSat(r, g, b)
+      for (const q of palette) {
+        const ql = lumOf(q[0], q[1], q[2])
+        if (dark ? ql > lum - 8 : ql < lum + 8) continue
+        // stay in the colour's family: greys take greys, colours take a similar hue
+        const [qh, qs] = hueSat(q[0], q[1], q[2])
+        if (Math.abs(qs - ss) > 0.3) continue
+        if (ss > 0.2 && qs > 0.2 && Math.min(Math.abs(qh - sh), 360 - Math.abs(qh - sh)) > 45) continue
+        const v = dist(t[0], t[1], t[2], q[0], q[1], q[2])
+        if (v < bd) { bd = v; out = q }
+      }
+      // too far from the colour's own family: better leave the pixel as it is
+      if (out && bd > 9 * 48 * 48) out = null
+    } else if (dark ? lum > 24 : lum < 235) out = t.map((v) => Math.max(0, Math.min(255, Math.round(v)))) as Rgb
+    cache.set(key, out)
+    return out
+  }
+  const src = new Uint8ClampedArray(d)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x
+      if (!solid[p]) continue
+      const open = (q: number, ok: boolean) => !ok || !solid[q]
+      const up = open(p - w, y > 0), left = open(p - 1, x > 0), down = open(p + w, y < h - 1), right = open(p + 1, x < w - 1)
+      if (!(up || left || down || right)) continue
+      // facing away from the light wins: thin parts touching both sides get the dark shade
+      const i = p * 4
+      const c = shade(src[i], src[i + 1], src[i + 2], down || right)
+      if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2] }
+    }
+}
+
+/** The whole look on prepared pixels: palette (with dithering), clean-up, shaded edges. */
+export function stylize(d: Uint8ClampedArray, w: number, h: number, style: PixelStyle, palette: Rgb[] | null) {
+  if (palette) quantise(d, w, palette, style.dither)
+  if (style.cleanup) cleanup(d, w, h)
+  if (style.shadeEdges) shadeEdges(d, w, h, palette)
+}

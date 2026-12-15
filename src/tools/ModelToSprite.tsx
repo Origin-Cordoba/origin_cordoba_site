@@ -7,6 +7,7 @@ import { ErrorNote, Segmented, Spinner } from './shared'
 import { NO_GRADE } from './model/lines'
 import { DIR_NAMES, Stage, type Grade, type Lighting, type LoadedModel, type Outline, type Projection, type Recording, type Shading } from './model/stage'
 import * as ex from './model/exports'
+import { DEFAULT_STYLE, PALETTES, type PixelStyle } from './pixelart/engine'
 
 const VIEWS: { label: string; e: number; a: number }[] = [
   { label: 'Front', e: 0, a: 0 },
@@ -89,7 +90,7 @@ export default function ModelToSprite() {
   const [frames, setFrames] = useState(12)
   const [size, setSize] = useState(128)
   const [pixel, setPixel] = useState(false)
-  const [colours, setColours] = useState(0)
+  const [look, setLook] = useState<PixelStyle>(DEFAULT_STYLE)
   const [outline, setOutline] = useState<Outline>({ on: false, width: 2, color: '#1a1410', inner: true, creases: false })
   const [normals, setNormals] = useState(false)
   const [walksAway, setWalksAway] = useState(false)
@@ -213,6 +214,12 @@ export default function ModelToSprite() {
     s.pixelSize = pixel ? size : 0
     s.resize()
   }, [pixel, size])
+  useEffect(() => {
+    const s = stage.current
+    if (!s) return
+    s.pixelStyle = pixel ? look : null
+    s.refreshLook()
+  }, [pixel, look])
 
   const total = frames * directions * size * size
   const tooBig = total > BUDGET
@@ -222,7 +229,7 @@ export default function ModelToSprite() {
     setBusy({ done: 0, total: frames * directions })
     setError('')
     try {
-      const r = await s.record({ frames, size, directions, pixel, colours: pixel ? colours : 0, outline, normals }, (done, total) => setBusy({ done, total }))
+      const r = await s.record({ frames, size, directions, pixel, style: pixel ? look : null, outline, normals }, (done, total) => setBusy({ done, total }))
       setRec(r)
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith('This device') ? e.message : 'Recording failed, most likely out of memory. Try a smaller frame size or fewer frames.')
@@ -560,9 +567,32 @@ export default function ModelToSprite() {
 
                 {toggle(pixel, setPixel, 'Pixel art', size > 512 ? 'Crisp pixels at the frame size. Best at 512 px or smaller.' : 'Crisp pixels at the frame size, with no soft edges.')}
                 {pixel && (
-                  <div className="-mt-2 rounded-[20px] bg-ink-sunk p-4">
-                    <span className="label">Colours per channel</span>
-                    <Segmented label="Colours per channel" value={colours} onChange={setColours} options={[{ value: 0, label: 'All' }, { value: 8, label: '8' }, { value: 5, label: '5' }, { value: 3, label: '3' }]} />
+                  <div className="-mt-2 space-y-4 rounded-[20px] bg-ink-sunk p-4">
+                    <div>
+                      <label htmlFor="m2s-palette" className="label">Colours</label>
+                      <select id="m2s-palette" className="field" value={look.palette} onChange={(e) => setLook({ ...look, palette: e.target.value as PixelStyle['palette'] })}>
+                        <option value="auto">From the model</option>
+                        {(Object.keys(PALETTES) as (keyof typeof PALETTES)[]).map((k) => (
+                          <option key={k} value={k}>{PALETTES[k].name}</option>
+                        ))}
+                        <option value="none">Every colour</option>
+                      </select>
+                      {look.palette === 'auto' && (
+                        <div className="mt-2">
+                          <Segmented label="How many colours" value={look.colours} onChange={(colours) => setLook({ ...look, colours })} options={[4, 8, 16, 32, 64].map((n) => ({ value: n, label: String(n) }))} />
+                        </div>
+                      )}
+                      <p className="hint mt-1.5">One palette for every frame, so colours never flicker.</p>
+                    </div>
+                    {look.palette !== 'none' && (
+                      <div>
+                        <span className="label">Dithering</span>
+                        <Segmented label="Dithering" value={look.dither} onChange={(dither) => setLook({ ...look, dither })} options={[{ value: 0, label: 'None' }, { value: 1, label: 'Light' }, { value: 2, label: 'Strong' }]} />
+                      </div>
+                    )}
+                    {toggle(look.shadeEdges, (shadeEdges) => setLook({ ...look, shadeEdges }), 'Shaded edges', 'Reshades the outermost pixels with darker and lighter shades of their own colour, lit from the top left, the way pixel artists outline.')}
+                    {toggle(look.cleanup, (cleanup) => setLook({ ...look, cleanup }), 'Clean up stray pixels', 'Removes lone pixels so the art looks hand-placed, not noisy.')}
+                    {toggle(look.boost, (boost) => setLook({ ...look, boost }), 'Colour boost', 'A little more contrast and colour, so small sprites do not look washed out.')}
                   </div>
                 )}
                 {toggle(normals, setNormals, 'Lighting map', 'Also export a normal map, for 2D lights in Godot and Unity.')}
@@ -785,6 +815,11 @@ function Result({ rec, base, onSaved }: { rec: Recording; base: string; onSaved:
                 {working === 'Frames' && <Spinner />}
                 Every frame as a PNG (.zip)
               </button>
+              {rec.palette && (
+                <button type="button" className={small} onClick={() => save('Palette', () => new Blob([rec.palette!.map((c) => c.map((v) => v.toString(16).padStart(2, '0')).join('')).join('\n') + '\n'], { type: 'text/plain' }), `${base}_palette.hex`)}>
+                  Palette (.hex)
+                </button>
+              )}
               <button type="button" className={small} disabled={!!working} onClick={() => save('Everything', () => ex.everything(pl))}>
                 {working === 'Everything' && <Spinner />}
                 Everything (.zip)

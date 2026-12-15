@@ -19,6 +19,27 @@ DITHERS = ("none", "ordered", "diffusion")
 PALETTE_SIZES = (4, 8, 16, 32, 64)
 ALPHA_CUT = 128
 
+# Colours are compared with each channel weighted the way eyes weigh them (green counts most,
+# then blue, then red), which picks palettes and matches that look right, not just add up.
+WEIGHTS = np.array([1.41, 2.0, 1.73], np.float32)
+
+# Classic palettes (colour lists are facts, free to use; names credit where they come from).
+def _pal(s):
+    return np.array([[int(h[i:i + 2], 16) for i in (0, 2, 4)] for h in s.split()], np.uint8)
+
+PRESETS = {
+    "pico-8": _pal("000000 1d2b53 7e2553 008751 ab5236 5f574f c2c3c7 fff1e8 ff004d ffa300 ffec27 00e436 29adff 83769c ff77a8 ffccaa"),
+    "game-boy": _pal("0f380f 306230 8bac0f 9bbc0f"),
+    "sweetie-16": _pal("1a1c2c 5d275d b13e53 ef7d57 ffcd75 a7f070 38b764 257179 29366f 3b5dc9 41a6f6 73eff7 f4f4f4 94b0c2 566c86 333c57"),
+    "endesga-32": _pal("be4a2f d77643 ead4aa e4a672 b86f50 733e39 3e2731 a22633 e43b44 f77622 feae34 fee761 63c74d 3e8948 265c42 193c3e 124e89 0099db 2ce8f5 ffffff c0cbdc 8b9bb4 5a6988 3a4466 262b44 181425 ff0044 68386c b55088 f6757a e8b796 c28569"),
+    "1-bit": _pal("000000 ffffff"),
+}
+
+
+def match(px, palette):
+    """Index of the closest palette colour for every pixel, compared the way eyes see."""
+    return nearest(np.asarray(px, np.float32) * WEIGHTS, np.asarray(palette, np.float32) * WEIGHTS)
+
 
 # ---------------------------------------------------------------- palette
 def nearest(px, palette, chunk=None):
@@ -94,7 +115,8 @@ def build_palette(cells, n=16, sample=60000, seed=0):
         return np.zeros((1, 3), np.uint8)
     if len(px) > sample:                    # a fixed random sample: fast and repeatable
         px = px[np.random.default_rng(seed).choice(len(px), sample, replace=False)]
-    pal = kmeans(px, median_cut(px, n))
+    pw = px.astype(np.float32) * WEIGHTS          # pick the palette in the weighted space
+    pal = kmeans(pw, median_cut(pw, n)) / WEIGHTS
     pal = np.unique(np.clip(np.rint(pal), 0, 255).astype(np.uint8), axis=0)
     return pal
 
@@ -134,7 +156,7 @@ def _diffuse(rgb, solid, pal):
             r, g, b = (min(255.0, max(0.0, v)) for v in row[x])
             best, bd = 0, 1e18
             for j, (pr, pg, pb) in enumerate(pal_l):
-                dd = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2
+                dd = 2 * (r - pr) ** 2 + 4 * (g - pg) ** 2 + 3 * (b - pb) ** 2
                 if dd < bd:
                     best, bd = j, dd
             idx[y, x] = best
@@ -168,7 +190,7 @@ def apply_palette(cell, palette, dither="none", strength=1.0):
             ys, xs = np.mgrid[0:h, 0:w]
             rgb = rgb + (t[ys % 8, xs % 8] * _spread(pal) * strength)[..., None]
         idx = np.zeros((h, w), np.int32)
-        idx[solid] = nearest(rgb[solid], pal)
+        idx[solid] = match(rgb[solid], pal)
     out = np.zeros_like(cell)
     out[..., :3] = pal[idx]
     out[..., 3] = np.where(solid, 255, 0)
@@ -176,10 +198,139 @@ def apply_palette(cell, palette, dither="none", strength=1.0):
     return out
 
 
-def quantize_cells(cells, n=16, dither="ordered", palette=None):
-    """Pixel-art style for a whole animation.  Returns (cells, palette)."""
-    pal = build_palette(cells, n) if palette is None else np.asarray(palette, np.uint8)
-    return [apply_palette(c, pal, dither) for c in cells], pal
+def quantize_cells(cells, n=16, dither="ordered", palette=None, preset="auto",
+                   boost=True, cleanup=True, edges=True):
+    """Pixel-art style for a whole animation.  Returns (cells, palette).
+
+    preset: "auto" picks n colours from the frames, or a name from PRESETS.
+    boost: a little more contrast and colour first, so small sprites do not look washed out.
+    cleanup: remove lone pixels, so the art looks placed by hand rather than noisy.
+    edges: shade the outermost pixels with darker and lighter shades of their own colour,
+    lit from the top left (pixel artists call it sel-out)."""
+    cells = [boost_cell(c) for c in cells] if boost else cells
+    if palette is not None:
+        pal = np.asarray(palette, np.uint8)
+    elif preset and preset != "auto":
+        if preset not in PRESETS:
+            raise ValueError(f"Unknown palette '{preset}'. Use auto or one of {sorted(PRESETS)}")
+        pal = PRESETS[preset]
+    else:
+        pal = build_palette(cells, n)
+    out = []
+    for c in cells:
+        q = apply_palette(c, pal, dither)
+        if cleanup:
+            q = cleanup_cell(q)
+        if edges:
+            q = shade_edges(q, pal)
+        out.append(q)
+    return out, pal
+
+
+# ---------------------------------------------------------------- the pixel-art look
+def boost_cell(cell, contrast=12, saturation=22):
+    """More contrast and colour (each in percent) on the opaque pixels."""
+    out = cell.copy()
+    rgb = out[..., :3].astype(np.float32)
+    lum = (rgb * np.array([0.299, 0.587, 0.114], np.float32)).sum(axis=2, keepdims=True)
+    rgb = lum + (rgb - lum) * (1 + saturation / 100)
+    rgb = (rgb - 128) * (1 + contrast / 100) + 128
+    out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    return out
+
+
+def _keys(cell):
+    """One number per pixel for its colour, -1 for see-through."""
+    k = (cell[..., 0].astype(np.int64) << 16) | (cell[..., 1].astype(np.int64) << 8) | cell[..., 2]
+    return np.where(cell[..., 3] >= ALPHA_CUT, k, -1)
+
+
+def cleanup_cell(cell):
+    """Remove lone pixels: an opaque pixel matching none of its four neighbours takes the
+    colour 3 or more of them share; a pixel with nothing around it goes."""
+    k = _keys(cell)
+    pad = np.pad(k, 1, constant_values=-1)
+    nb = np.stack([pad[1:-1, :-2], pad[1:-1, 2:], pad[:-2, 1:-1], pad[2:, 1:-1]])   # left right up down
+    solid = k >= 0
+    lonely = solid & ~(nb == k[None]).any(axis=0)
+    out = cell.copy()
+    # nothing around it: drop
+    alone = lonely & (nb < 0).all(axis=0)
+    out[alone] = 0
+    # a colour 3 or more neighbours share: take it
+    for j in range(4):
+        cand = nb[j]
+        votes = (nb == cand[None]).sum(axis=0)
+        take = lonely & ~alone & (cand >= 0) & (votes >= 3)
+        if take.any():
+            out[take, 0] = (cand[take] >> 16) & 255
+            out[take, 1] = (cand[take] >> 8) & 255
+            out[take, 2] = cand[take] & 255
+            lonely &= ~take
+    return out
+
+
+def _hue_sat(rgb):
+    r, g, b = (float(v) for v in rgb)
+    mx, mn = max(r, g, b), min(r, g, b)
+    c = mx - mn
+    if mx <= 0 or c < 1:
+        return 0.0, 0.0
+    if mx == r:
+        h = ((g - b) / c) % 6
+    elif mx == g:
+        h = (b - r) / c + 2
+    else:
+        h = (r - g) / c + 4
+    return h * 60 % 360, (c / mx) * min(1.0, mx / 60)   # dark colours count as grey
+
+
+def _shade(rgb, dark, pal):
+    """A darker (cooler) or lighter (warmer) shade of rgb from the palette, in the same colour
+    family; None when the palette has no such shade."""
+    r, g, b = (float(v) for v in rgb)
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    t = np.array([r * 0.55, g * 0.55, b * 0.6 + 10] if dark else
+                 [r + (255 - r) * 0.3 + 6, g + (255 - g) * 0.3, b + (255 - b) * 0.25], np.float32)
+    sh, ss = _hue_sat(rgb)
+    best, bd = None, 9 * 48 * 48
+    for q in pal:
+        ql = 0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2]
+        if (ql > lum - 8) if dark else (ql < lum + 8):
+            continue
+        qh, qs = _hue_sat(q)
+        if abs(qs - ss) > 0.3:
+            continue
+        if ss > 0.2 and qs > 0.2 and min(abs(qh - sh), 360 - abs(qh - sh)) > 45:
+            continue
+        d = float((((t - q.astype(np.float32)) * WEIGHTS) ** 2).sum())
+        if d < bd:
+            best, bd = q, d
+    return best
+
+
+def shade_edges(cell, pal):
+    """Sel-out, lit from the top left: opaque pixels touching see-through on the right or
+    below get a darker shade of their own colour, those touching it only on the left or above
+    a lighter one."""
+    solid = cell[..., 3] >= ALPHA_CUT
+    pad = np.pad(solid, 1, constant_values=False)
+    left, right, up, down = ~pad[1:-1, :-2], ~pad[1:-1, 2:], ~pad[:-2, 1:-1], ~pad[2:, 1:-1]
+    dark = solid & (right | down)
+    light = solid & (left | up) & ~dark
+    out = cell.copy()
+    pal = np.asarray(pal, np.uint8)
+    for mask, is_dark in ((dark, True), (light, False)):
+        if not mask.any():
+            continue
+        cols, inv = np.unique(cell[mask][:, :3], axis=0, return_inverse=True)
+        repl = cols.copy()
+        for j, c in enumerate(cols):
+            s = _shade(c, is_dark, pal)
+            if s is not None:
+                repl[j] = s
+        out[mask, :3] = repl[inv.reshape(-1)]
+    return out
 
 
 def to_hex(palette):
@@ -191,7 +342,8 @@ def _char_height(rgba):
     return (rows[-1] - rows[0] + 1) if rows.size else rgba.shape[0]
 
 
-def preview_frames(frames, target_h=None, n=16, dither="ordered", max_side=1280):
+def preview_frames(frames, target_h=None, n=16, dither="ordered", max_side=1280,
+                   preset="auto", boost=True, cleanup=True, edges=True):
     """How cut-out frames will look in pixel-art style, for the page's preview.
 
     All frames are shrunk by the same amount, so the tallest pose is about target_h
@@ -206,8 +358,8 @@ def preview_frames(frames, target_h=None, n=16, dither="ordered", max_side=1280)
         h, w = f.shape[:2]
         small.append(f if s >= 1.0 else resize_rgba(f, max(1, round(w * s)), max(1, round(h * s)),
                                                     "area", alpha_threshold=ALPHA_CUT))
-    pal = build_palette(small, n)
+    styled, pal = quantize_cells(small, n, dither, preset=preset, boost=boost, cleanup=cleanup, edges=edges)
     side = max(max(q.shape[:2]) for q in small)
     k = max(1, min(int(round(1 / s)), max_side // side))
-    out = [np.repeat(np.repeat(apply_palette(q, pal, dither), k, axis=0), k, axis=1) for q in small]
+    out = [np.repeat(np.repeat(q, k, axis=0), k, axis=1) for q in styled]
     return out, pal
