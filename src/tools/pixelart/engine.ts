@@ -29,6 +29,9 @@ export type Options = {
   mask?: Uint8Array | null
   /** Shrink keeping hard edges (most common colour per area) instead of averaging. */
   sharp?: boolean
+  /** With palette 'auto': use these colours instead of picking new ones (all frames of an
+      animation share one palette, so colours do not flicker). */
+  fixedPalette?: Rgb[] | null
   outline: boolean
 }
 
@@ -117,6 +120,55 @@ export function masked(src: ImageData, mask: Uint8Array): ImageData {
     `shadows` also clears darker shades of the background: turn it on for soft drop shadows,
     leave it off when the subject has pale greys or shades of the background colour. */
 export function autoMask(src: ImageData, strength = 42, shadows = false): Uint8Array {
+  // a thin frame drawn around the picture (a border line) is not the background: work inside it
+  const [t, r, b, l] = frameInsets(src)
+  if (t + r + b + l === 0) return maskInside(src, strength, shadows)
+  const W = src.width, iw = W - l - r, ih = src.height - t - b
+  const inner = new Uint8ClampedArray(iw * ih * 4)
+  for (let y = 0; y < ih; y++) inner.set(src.data.subarray(((y + t) * W + l) * 4, ((y + t) * W + l + iw) * 4), y * iw * 4)
+  const m = maskInside({ width: iw, height: ih, data: inner, colorSpace: 'srgb' } as ImageData, strength, shadows)
+  const out = new Uint8Array(W * src.height)
+  for (let y = 0; y < ih; y++) out.set(m.subarray(y * iw, (y + 1) * iw), (y + t) * W + l)
+  return out
+}
+
+/** How thick a plain border around the picture is on each side (top, right, bottom, left), or
+    zeros when there is none: a few lines of one colour, then clearly another colour inside. */
+export function frameInsets(src: ImageData): [number, number, number, number] {
+  const { width: w, height: h, data: d } = src
+  const most = Math.max(1, Math.min(16, Math.floor(Math.min(w, h) * 0.06)))
+  // the typical colour of one line, and how much of the line is that colour
+  const lineInfo = (side: number, k: number) => {
+    const len = side % 2 ? h : w
+    const at = (j: number) => (side === 0 ? k * w + j : side === 1 ? j * w + (w - 1 - k) : side === 2 ? (h - 1 - k) * w + j : j * w + k) * 4
+    const step = Math.max(1, Math.floor(len / 200))
+    const rs: number[] = [], gs: number[] = [], bs: number[] = []
+    for (let j = 0; j < len; j += step) { const i = at(j); rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]) }
+    const med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1]
+    const c: Rgb = [med([...rs]), med([...gs]), med([...bs])]
+    let same = 0
+    for (let q = 0; q < rs.length; q++) if (dist(rs[q], gs[q], bs[q], c[0], c[1], c[2]) < 900) same++
+    return { c, share: same / rs.length }
+  }
+  const insets = [0, 1, 2, 3].map((side) => {
+    const outer = lineInfo(side, 0)
+    if (outer.share < 0.9) return 0
+    for (let k = 1; k <= most; k++) {
+      const li = lineInfo(side, k)
+      if (dist(li.c[0], li.c[1], li.c[2], outer.c[0], outer.c[1], outer.c[2]) < 900) {
+        if (li.share < 0.9) return 0
+        continue
+      }
+      // a different colour inside: a frame, if the inside is also plain where it starts
+      return li.share >= 0.6 ? k : 0
+    }
+    return 0
+  })
+  // a frame goes all the way round; a picture with one plain edge is not framed
+  return insets.filter((v) => v > 0).length >= 3 ? (insets as [number, number, number, number]) : [0, 0, 0, 0]
+}
+
+function maskInside(src: ImageData, strength: number, shadows: boolean): Uint8Array {
   const { width: w, height: h, data: d } = src
   const n = w * h
   const mask = new Uint8Array(n).fill(255)
@@ -177,6 +229,50 @@ export function autoMask(src: ImageData, strength = 42, shadows = false): Uint8A
     if (x < w - 1) seed(p + 1)
     if (y > 0) seed(p - w)
     if (y < h - 1) seed(p + w)
+  }
+
+  // 3b. pockets: background enclosed by the subject (between legs, inside a loop of smoke) is
+  // cleared when it is a sizeable patch of almost exactly the background colour. Small spots
+  // of that colour (the white of an eye, a highlight) are part of the subject and stay.
+  const exact = near / 9
+  const minPocket = Math.max(16, n * 0.0015)
+  // the main background colour, when one colour makes up most of what was cleared (pixel art and
+  // flat backdrops): pockets of exactly that colour count too, wherever they are
+  const tally = new Map<number, number>()
+  let cleared = 0
+  for (let p = 0; p < n; p++) {
+    if (mask[p] || d[p * 4 + 3] < 128) continue
+    const k = ((d[p * 4] >> 2) << 12) | ((d[p * 4 + 1] >> 2) << 6) | (d[p * 4 + 2] >> 2)
+    tally.set(k, (tally.get(k) ?? 0) + 1)
+    cleared++
+  }
+  let main: Rgb | null = null
+  if (cleared) {
+    const [k, c] = [...tally].reduce((a, b) => (b[1] > a[1] ? b : a))
+    if (c > cleared * 0.5) main = [((k >> 12) << 2) + 2, (((k >> 6) & 63) << 2) + 2, ((k & 63) << 2) + 2]
+  }
+  const likeBackground = (q: number) => {
+    const i = q * 4, x = q % w, y = (q - x) / w
+    if (main && dist(d[i], d[i + 1], d[i + 2], main[0], main[1], main[2]) < exact) return true
+    return dist(d[i], d[i + 1], d[i + 2], expected(x, y, 0), expected(x, y, 1), expected(x, y, 2)) < exact
+  }
+  const pocketSeen = new Uint8Array(n)
+  const pocket: number[] = []
+  for (let p0 = 0; p0 < n; p0++) {
+    if (!mask[p0] || pocketSeen[p0]) continue
+    pocketSeen[p0] = 1
+    if (!likeBackground(p0)) continue
+    pocket.length = 0
+    pocket.push(p0)
+    for (let k = 0; k < pocket.length; k++) {
+      const p = pocket[k], x = p % w, y = (p - x) / w
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q < 0 || pocketSeen[q] || !mask[q] || !likeBackground(q)) continue
+        pocketSeen[q] = 1
+        pocket.push(q)
+      }
+    }
+    if (pocket.length >= minPocket) for (const p of pocket) mask[p] = 0
   }
 
   // 4. clear specks: kept areas smaller than 0.2% of the image
@@ -350,7 +446,9 @@ export function pixelate(src: ImageData, o: Options): Result {
     for (let i = 3; i < d.length; i += 4) d[i] = d[i] < 128 ? 0 : 255
     palette = coloursIn(d)
   } else {
-    palette = o.palette === 'auto' ? kmeans(d, o.colours) : PALETTES[o.palette].colours.map((c) => [...c] as Rgb)
+    palette = o.palette === 'auto'
+      ? (o.fixedPalette?.length ? o.fixedPalette.map((c) => [...c] as Rgb) : kmeans(d, o.colours))
+      : PALETTES[o.palette].colours.map((c) => [...c] as Rgb)
     quantise(d, w, palette, o.dither)
   }
   if (o.outline) {
@@ -536,8 +634,9 @@ function changes(d: Uint8ClampedArray, w: number, h: number, alongX: boolean) {
 
 /** The block size and offset that line up best with where colours change: a comb that is
     tried at every size from 2 to 48 in small steps. Returns null for ordinary images. */
-function period(pos: number[]): { size: number; offset: number; score: number } | null {
+function period(pos: number[], floor = 0.42): { size: number; offset: number; score: number } | null {
   if (pos.length < 40) return null
+  if (pos.length > 4000) { const k = Math.floor(pos.length / 4000); pos = pos.filter((_, i) => i % k === 0) }
   let best = { size: 0, offset: 0, score: 0 }
   for (let p = 2; p <= 48; p += p < 8 ? 0.02 : 0.05) {
     let c = 0, s = 0
@@ -548,14 +647,14 @@ function period(pos: number[]): { size: number; offset: number; score: number } 
     if (score > best.score) best = { size: p, offset: ((Math.atan2(s, c) / (2 * Math.PI)) * p + p) % p, score }
   }
   // a whole multiple of a smaller size that scores almost as well is really the smaller one
-  return best.score > 0.42 ? best : null
+  return best.score > floor ? best : null
 }
 
 /** Find the pixel grid of art that is already pixel art, or null when the image is not. */
-export function detectGrid(src: ImageData): Grid | null {
+export function detectGrid(src: ImageData, floor = 0.42): Grid | null {
   const { width: w, height: h, data: d } = src
-  const px = period(changes(d, w, h, true))
-  const py = period(changes(d, w, h, false))
+  const px = period(changes(d, w, h, true), floor)
+  const py = period(changes(d, w, h, false), floor)
   if (!px || !py) return null
   // blocks are square in nearly all pixel art: if the two sizes differ a lot, trust neither
   if (Math.abs(px.size - py.size) / Math.min(px.size, py.size) > 0.12) return null
@@ -565,6 +664,20 @@ export function detectGrid(src: ImageData): Grid | null {
   const ox = px.offset, oy = py.offset
   const gx = ((ox % sx) + sx) % sx, gy = ((oy % sy) + sy) % sy
   return { sx, sy, ox: gx, oy: gy, w: Math.max(1, Math.floor((w - gx) / sx)), h: Math.max(1, Math.floor((h - gy) / sy)) }
+}
+
+/** The pixel grid of an animation that is already pixel art. A few frames are looked at; when
+    most of them show the same grid a weaker match is enough, which catches GIFs that were
+    smoothed or recompressed when they were enlarged. */
+export function detectClipGrid(frames: ImageData[]): Grid | null {
+  if (frames.length < 3) return frames[0] ? detectGrid(frames[0]) : null
+  const picks = Array.from({ length: Math.min(5, frames.length) }, (_, i) => frames[Math.round((i * (frames.length - 1)) / Math.max(1, Math.min(5, frames.length) - 1))])
+  const need = Math.max(2, Math.ceil(picks.length * 0.6))
+  const found = picks.map((f) => detectGrid(f, 0.35)).filter((g): g is Grid => !!g)
+  if (found.length < need) return null
+  const size = [...found].sort((a, b) => a.sx - b.sx)[found.length >> 1].sx
+  const agree = found.filter((g) => Math.abs(g.sx - size) / size <= 0.03)
+  return agree.length >= need ? agree[0] : null
 }
 
 /** The art at its own size: each block's colour is the most common one in its middle half,

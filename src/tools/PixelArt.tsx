@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, Pencil, Check } from 'lucide-react'
+import { Download, Pencil, Check, Play, Pause } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { baseName, canvas, download, encode, loadImage } from '../lib/files'
 import { DropZone, ErrorNote, OpenAnother, Segmented, Spinner } from './shared'
-import { PALETTES, autoMask, detectGrid, looksFlat, pixelate, unscale, type Grid, type Options, type Result } from './pixelart/engine'
+import { PALETTES, autoMask, detectGrid, kmeans, looksFlat, pixelate, unscale, type Grid, type Options, type Result, type Rgb } from './pixelart/engine'
+import { MAX_FRAMES, encodeGif, readAnimation, sheetCanvas, type Animation } from './pixelart/anim'
 import { EditLayer, compose } from './pixelart/edits'
 import PixelEditor from './pixelart/PixelEditor'
 import { aiCutout, download as downloadModel, isDownloaded, modelSize, type Model } from './pixelart/ai'
@@ -14,6 +16,9 @@ const MAX_W = 320
 const COUNTS = [4, 8, 16, 32, 64]
 /** Source images are shrunk to this first, which keeps every setting change quick. */
 const WORK = 1600
+/** Animation frames are kept at most this size (the result is never wider than MAX_W). */
+const ANIM_WORK = 800
+const SAMPLE_GIF = '/ssm-app/sample.gif'
 
 type PaletteChoice = Options['palette']
 const PALETTE_OPTIONS: { value: PaletteChoice; label: string }[] = [
@@ -23,6 +28,18 @@ const PALETTE_OPTIONS: { value: PaletteChoice; label: string }[] = [
 ]
 
 const hexOf = (c: number[]) => c.map((v) => v.toString(16).padStart(2, '0')).join('')
+
+/** Every colour used across the frames. */
+function allColours(frames: Result[]): Rgb[] {
+  const seen = new Map<number, Rgb>()
+  for (const f of frames)
+    for (let i = 0; i < f.data.length && seen.size < 512; i += 4)
+      if (f.data[i + 3] >= 128) {
+        const k = (f.data[i] << 16) | (f.data[i + 1] << 8) | f.data[i + 2]
+        if (!seen.has(k)) seen.set(k, [f.data[i], f.data[i + 1], f.data[i + 2]])
+      }
+  return [...seen.values()]
+}
 
 /** Decode a file into pixels, shrunk to at most WORK px on the long side. */
 async function readPixels(file: Blob) {
@@ -72,12 +89,22 @@ async function png(r: Result, scale: number) {
 export default function PixelArt() {
   const [name, setName] = useState('')
   const [raw, setRaw] = useState<ImageData | null>(null)
+  // an animated GIF: every frame, its timing, which frame is shown and whether it plays
+  const [anim, setAnim] = useState<Animation | null>(null)
+  const [frame, setFrame] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const [progress, setProgress] = useState<number | null>(null)
   // art that is already pixel art: its grid, the art at its own size, and whether to use it
   const [grid, setGrid] = useState<Grid | null>(null)
   const [native, setNative] = useState<ImageData | null>(null)
   const [useGrid, setUseGrid] = useState(true)
   const [sharp, setSharp] = useState(false)
   const src = useGrid && native ? native : raw
+  // the pictures that become pixel art: one for a still image, every frame for an animation
+  const srcFrames = useMemo(
+    () => (anim ? (useGrid && anim.native ? anim.native : anim.frames) : src ? [src] : []),
+    [anim, useGrid, src],
+  )
   const [original, setOriginal] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -102,13 +129,16 @@ export default function PixelArt() {
   const [mask, setMask] = useState<Uint8Array | null>(null)
   const aiCache = useRef(new Map<string, Uint8Array>())
 
-  const [result, setResult] = useState<Result | null>(null)
+  const [results, setResults] = useState<Result[]>([])
+  const shown = results.length ? Math.min(frame, results.length - 1) : 0
+  const result = results[shown] ?? null
+  const maskCache = useRef<{ key: string; frames: ImageData[]; masks: Map<number, Uint8Array> }>({ key: '', frames: [], masks: new Map() })
   const [busy, setBusy] = useState('')
   // hand edits, kept per size so going back to a size brings its edits back
   const [editing, setEditing] = useState(false)
   const layers = useRef(new Map<string, EditLayer>())
   const [rev, setRev] = useState(0)
-  const layerKey = result ? `${result.width}x${result.height}` : ''
+  const layerKey = result ? `${result.width}x${result.height}#${shown}` : ''
   const layer = useMemo(() => {
     if (!layerKey) return null
     let l = layers.current.get(layerKey)
@@ -117,15 +147,29 @@ export default function PixelArt() {
   }, [layerKey])
   const art = useMemo(() => (result ? compose(result, layer) : null), [result, layer, rev]) // eslint-disable-line react-hooks/exhaustive-deps
   const edited = !!layer && layer.size > 0
+  /** Every frame with its hand edits. */
+  const finalFrames = () => results.map((r, i) => compose(r, layers.current.get(`${r.width}x${r.height}#${i}`) ?? null))
   const view = useRef<HTMLCanvasElement>(null)
 
   const open = async (file: Blob, fileName: string) => {
     setError('')
     setLoading(true)
     try {
-      const data = await readPixels(file)
-      const g = detectGrid(data)
-      const n = g && g.w >= 8 && g.h >= 8 ? unscale(data, g) : null
+      const a = await readAnimation(file, ANIM_WORK).catch(() => null)
+      let data: ImageData, g: Grid | null, n: ImageData | null
+      if (a) {
+        data = a.frames[0]
+        g = a.grid
+        n = a.native?.[0] ?? null
+      } else {
+        data = await readPixels(file)
+        g = detectGrid(data)
+        n = g && g.w >= 8 && g.h >= 8 ? unscale(data, g) : null
+      }
+      setAnim(a)
+      setFrame(0)
+      setPlaying(true)
+      setResults([])
       setRaw(data)
       setGrid(n ? g : null)
       setNative(n)
@@ -176,9 +220,9 @@ export default function PixelArt() {
 
   useEffect(() => aiCache.current.clear(), [src])
 
-  // the see-through mask for the chosen background setting
+  // the see-through mask for the chosen background setting (stills; animations do it per frame)
   useEffect(() => {
-    if (!src || bgMode === 'keep') return setMask(null)
+    if (!src || bgMode === 'keep' || anim) return setMask(null)
     let cancelled = false
     if (bgMode === 'auto') {
       const t = window.setTimeout(() => !cancelled && setMask(maskAuto(src, strength, shadows)), 60)
@@ -193,7 +237,7 @@ export default function PixelArt() {
       .catch((e) => !cancelled && setError(`The AI cut-out did not work here: ${(e as Error).message} Try Auto instead.`))
       .finally(() => !cancelled && setThinking(false))
     return () => { cancelled = true }
-  }, [src, bgMode, strength, shadows, model, ready])
+  }, [src, bgMode, strength, shadows, model, ready, anim])
 
   const getModel = async () => {
     setError('')
@@ -211,12 +255,68 @@ export default function PixelArt() {
 
   // redo the pixel art shortly after any setting changes
   useEffect(() => {
-    if (!src) return
-    const t = window.setTimeout(() => {
-      setResult(pixelate(src, { width, palette, colours, dither, contrast, saturation, mask: bgMode === 'keep' ? null : mask, outline, sharp }))
-    }, 40)
+    if (!src || !srcFrames.length) return
+    const opts = { width, palette, colours, dither, contrast, saturation, outline, sharp }
+    if (!anim) {
+      const t = window.setTimeout(() => setResults([pixelate(src, { ...opts, mask: bgMode === 'keep' ? null : mask })]), 40)
+      return () => window.clearTimeout(t)
+    }
+    // an animation: every frame, with one palette for all of them, a few frames at a time
+    let cancelled = false
+    const t = window.setTimeout(async () => {
+      const cache = maskCache.current
+      const key = `${strength}/${shadows}`
+      if (cache.key !== key || cache.frames !== srcFrames) maskCache.current = { key, frames: srcFrames, masks: new Map() }
+      const maskOf = (i: number) => {
+        if (bgMode !== 'auto') return null
+        const m = maskCache.current.masks
+        if (!m.has(i)) m.set(i, maskAuto(srcFrames[i], strength, shadows))
+        return m.get(i)!
+      }
+      let fixed: Rgb[] | null = null
+      if (palette === 'auto') {
+        const picks = Array.from(new Set(Array.from({ length: Math.min(8, srcFrames.length) }, (_, k) => Math.round((k * (srcFrames.length - 1)) / Math.max(1, Math.min(8, srcFrames.length) - 1)))))
+        const parts = picks.map((i) => pixelate(srcFrames[i], { ...opts, palette: 'none', outline: false, mask: maskOf(i) }).data)
+        const all = new Uint8ClampedArray(parts.reduce((a, p) => a + p.length, 0))
+        let o = 0
+        for (const p of parts) { all.set(p, o); o += p.length }
+        fixed = kmeans(all, colours)
+      }
+      const out: Result[] = []
+      for (let i = 0; i < srcFrames.length; i++) {
+        out.push(pixelate(srcFrames[i], { ...opts, mask: maskOf(i), fixedPalette: fixed }))
+        if (i % 4 === 3) {
+          setProgress((i + 1) / srcFrames.length)
+          await new Promise((r) => window.setTimeout(r))
+          if (cancelled) return
+        }
+      }
+      setProgress(null)
+      setResults(out)
+    }, 60)
+    return () => { cancelled = true; window.clearTimeout(t); setProgress(null) }
+  }, [src, srcFrames, anim, width, palette, colours, dither, contrast, saturation, bgMode, mask, strength, shadows, outline, sharp])
+
+  // play the animation, each frame for its own time
+  useEffect(() => {
+    if (!anim || !playing || editing || results.length < 2) return
+    const t = window.setTimeout(() => setFrame((f) => (f + 1) % results.length), anim.delays[shown] ?? 100)
     return () => window.clearTimeout(t)
-  }, [src, width, palette, colours, dither, contrast, saturation, bgMode, mask, outline, sharp])
+  }, [anim, playing, editing, results.length, shown])
+
+  // , and . step through the frames
+  useEffect(() => {
+    if (!anim) return
+    const kd = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
+      if (e.key !== ',' && e.key !== '.') return
+      setPlaying(false)
+      setFrame((f) => (f + (e.key === '.' ? 1 : -1) + results.length) % Math.max(1, results.length))
+    }
+    window.addEventListener('keydown', kd)
+    return () => window.removeEventListener('keydown', kd)
+  }, [anim, results.length])
 
   useEffect(() => {
     const c = view.current
@@ -239,8 +339,33 @@ export default function PixelArt() {
   }
   const savePalette = () => {
     if (!art) return
-    download(new Blob([art.palette.map(hexOf).join('\n') + '\n'], { type: 'text/plain' }), `${baseName(name)}_palette.hex`)
+    const all = anim ? allColours(finalFrames()) : art.palette
+    download(new Blob([all.map(hexOf).join('\n') + '\n'], { type: 'text/plain' }), `${baseName(name)}_palette.hex`)
   }
+  // animations: an animated GIF (enlarged or true size) and a sprite sheet
+  const gifScale = result ? Math.max(1, Math.min(8, Math.round(640 / Math.max(result.width, result.height)))) : 1
+  const saveGif = async (what: string, scale: number) => {
+    if (!anim || !results.length) return
+    setBusy(what)
+    await new Promise((r) => window.setTimeout(r, 30))
+    try {
+      download(encodeGif(finalFrames(), anim.delays, scale), `${baseName(name)}_pixel${scale > 1 ? `@${scale}x` : ''}.gif`)
+    } finally {
+      setBusy('')
+    }
+  }
+  const saveSheet = async () => {
+    if (!results.length) return
+    setBusy('sheet')
+    try {
+      const { canvas: c, cols, rows } = sheetCanvas(finalFrames())
+      download(await encode(c, 'png'), `${baseName(name)}_sheet_${cols}x${rows}.png`)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const swatches = useMemo(() => (anim ? allColours(results) : art?.palette ?? []), [anim, results, art])
 
   const height = useMemo(() => (src ? Math.max(1, Math.round((src.height / src.width) * Math.min(width, src.width))) : 0), [src, width])
 
@@ -251,16 +376,19 @@ export default function PixelArt() {
           onFiles={(f) => open(f[0], f[0].name)}
           multiple={false}
           title="Drop an image here"
-          note="A photo, a render, a drawing or a screenshot. PNG, JPG, WebP or the first frame of a GIF."
+          note="A photo, a render, a drawing or a screenshot, or an animated GIF. PNG, JPG, WebP or GIF."
         />
         <p className="text-center text-sm text-bone-dim">
           No image handy? Try{' '}
           <button type="button" className="font-semibold text-bone underline underline-offset-4" onClick={() => trySample(sceneUrl, 'tank-scene.webp')} disabled={loading}>
             a scene
-          </button>{' '}
-          or{' '}
+          </button>,{' '}
           <button type="button" className="font-semibold text-bone underline underline-offset-4" onClick={() => trySample(spriteUrl, 'tank-sprite.webp')} disabled={loading}>
             a sprite
+          </button>{' '}
+          or{' '}
+          <button type="button" className="font-semibold text-bone underline underline-offset-4" onClick={() => trySample(SAMPLE_GIF, 'walk-cycle.gif')} disabled={loading}>
+            an animation
           </button>
           {loading && <Spinner className="ml-2 inline h-4 w-4" />}
         </p>
@@ -278,8 +406,9 @@ export default function PixelArt() {
             <span className="flex items-baseline gap-3">
               <span className="label m-0">{editing ? 'Edit pixels' : 'Pixel art'}</span>
               <span className="hint">
-                {art ? `${art.width} × ${art.height} px, ${art.palette.length} colours` : `${Math.min(width, src.width)} × ${height} px`}
+                {art ? `${art.width} × ${art.height} px, ${anim ? `${results.length} frames, ${swatches.length}` : art.palette.length} colours` : `${Math.min(width, src.width)} × ${height} px`}
                 {edited && !editing ? `, ${layer!.size} px edited by hand` : ''}
+                {progress !== null && <span className="ml-2 inline-flex items-center gap-1.5"><Spinner className="h-3.5 w-3.5" /> {Math.round(progress * 100)}%</span>}
               </span>
             </span>
             <button type="button" className={`btn btn-sm ${editing ? 'btn-primary' : 'btn-secondary'}`} disabled={!art} onClick={() => setEditing((e) => !e)}>
@@ -300,15 +429,41 @@ export default function PixelArt() {
                   style={{ aspectRatio: `${Math.min(width, src.width)} / ${height}` }}
                 />
               </div>
-              {art && art.palette.length <= 64 && (
+              {art && swatches.length <= 64 && (
                 <div className="flex flex-wrap gap-1" aria-label="Colours used">
-                  {art.palette.map((c) => (
+                  {swatches.map((c) => (
                     <span key={hexOf(c)} title={`#${hexOf(c)}`} className="h-5 w-5 rounded-[6px] border border-outline" style={{ background: `#${hexOf(c)}` }} />
                   ))}
                 </div>
               )}
             </>
           )}
+          {anim && results.length > 1 && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--hover)] disabled:opacity-40"
+                onClick={() => setPlaying((p) => !p)}
+                disabled={editing}
+                aria-label={playing && !editing ? 'Pause' : 'Play'}
+                title={editing ? 'Paused while editing' : playing ? 'Pause' : 'Play'}
+              >
+                {playing && !editing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+              </button>
+              <input
+                type="range"
+                className="range flex-1"
+                min={0}
+                max={results.length - 1}
+                value={shown}
+                onChange={(e) => { setPlaying(false); setFrame(Number(e.target.value)) }}
+                aria-label="Frame"
+              />
+              <span className="w-28 text-right text-sm tabular-nums text-bone-dim">Frame {shown + 1} of {results.length}</span>
+            </div>
+          )}
+          {anim && editing && <p className="hint m-0">Each frame is edited on its own. Pick a frame with the slider, or press , and . to step.</p>}
+          {anim && anim.total > MAX_FRAMES && <p className="hint m-0">This GIF has {anim.total} frames; the first {MAX_FRAMES} are used.</p>}
         </figure>
 
         {/* settings */}
@@ -377,8 +532,14 @@ export default function PixelArt() {
                 label="Background"
                 value={bgMode}
                 onChange={setBgMode}
-                options={[{ value: 'keep', label: 'Keep' }, { value: 'auto', label: 'Remove' }, { value: 'ai', label: 'Remove with AI' }]}
+                options={[{ value: 'keep', label: 'Keep' }, { value: 'auto', label: 'Remove' }, { value: 'ai', label: 'Remove with AI', disabled: !!anim }]}
               />
+              {anim && (
+                <p className="hint mt-1.5">
+                  Remove works on every frame. For an AI cut-out of an animation, use the{' '}
+                  <Link to="/tools/sprite-sheet-maker" className="font-semibold text-bone underline underline-offset-4">Sprite Sheet Maker</Link>.
+                </p>
+              )}
               {bgMode === 'auto' && (
                 <div className="mt-2 space-y-1.5">
                   <label className="grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm font-semibold">
@@ -432,14 +593,37 @@ export default function PixelArt() {
       </div>
 
       <div className="card flex flex-wrap items-center gap-2 p-4">
-        <button type="button" className="btn btn-primary" disabled={!result || !!busy} onClick={() => save('big', bigScale)}>
-          {busy === 'big' ? <Spinner /> : <Download className="h-4 w-4" aria-hidden="true" />}
-          Download PNG ({bigScale}×, for sharing)
-        </button>
-        <button type="button" className="btn btn-secondary" disabled={!result || !!busy} onClick={() => save('one', 1)}>
-          {busy === 'one' && <Spinner />}
-          PNG at true size (for games)
-        </button>
+        {anim ? (
+          <>
+            <button type="button" className="btn btn-primary" disabled={!results.length || !!busy || progress !== null} onClick={() => saveGif('gif', gifScale)}>
+              {busy === 'gif' ? <Spinner /> : <Download className="h-4 w-4" aria-hidden="true" />}
+              Animated GIF ({gifScale}×, for sharing)
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={!results.length || !!busy || progress !== null} onClick={() => saveGif('gif1', 1)}>
+              {busy === 'gif1' && <Spinner />}
+              GIF at true size
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={!results.length || !!busy || progress !== null} onClick={saveSheet}>
+              {busy === 'sheet' && <Spinner />}
+              Sprite sheet (PNG)
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={!result || !!busy} onClick={() => save('one', 1)}>
+              {busy === 'one' && <Spinner />}
+              This frame (PNG)
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-primary" disabled={!result || !!busy} onClick={() => save('big', bigScale)}>
+              {busy === 'big' ? <Spinner /> : <Download className="h-4 w-4" aria-hidden="true" />}
+              Download PNG ({bigScale}×, for sharing)
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={!result || !!busy} onClick={() => save('one', 1)}>
+              {busy === 'one' && <Spinner />}
+              PNG at true size (for games)
+            </button>
+          </>
+        )}
         {palette !== 'none' && (
           <button type="button" className="btn btn-secondary" disabled={!result} onClick={savePalette}>
             Palette (.hex)

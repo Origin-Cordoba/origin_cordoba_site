@@ -398,7 +398,7 @@ export const tools: Tool[] = [
     badge: 'New',
     widget: { kind: 'pixel-art' },
     steps: [
-      'Open an image, or try one of the samples.',
+      'Open an image or an animated GIF, or try one of the samples.',
       'Pick the size in pixels and the colours: from the image, or a classic palette like PICO-8 or Game Boy.',
       'Add dithering, an outline or a see-through background if you want a game sprite.',
       'Touch up any pixel by hand with Edit pixels: pencil, eraser, fill, swap a colour, mirror.',
@@ -416,6 +416,7 @@ export const tools: Tool[] = [
       { q: 'Can I use it for game sprites?', a: 'Yes. Set Background to Remove for a subject on a plain backdrop, or Remove with AI for photos and busy scenes, add an outline, and download at true size. Then make a sprite sheet from it with the Sprite Sheet Maker or the 3D Model to Sprite Sheet tool.' },
       { q: 'How does the AI background remover work?', a: 'It runs a cut-out model on your own device, in the browser. The model is a one-time download of about 170 MB that your browser keeps, and the Sprite Sheet Maker uses the same one. Your image is never uploaded.' },
       privacyFaq,
+      { q: 'Does it work with animated GIFs?', a: 'Yes. Drop in an animated GIF and every frame becomes pixel art with one shared palette, so the colours do not flicker. It plays in the page, and you can download an animated GIF, a sprite sheet or a single frame. GIFs that are already pixel art are rebuilt on their own pixel grid, so they stay crisp. For videos, use the Sprite Sheet Maker.' },
       { q: 'Can I fix pixels by hand?', a: 'Yes. Press Edit pixels above the result to draw with a pencil, erase, fill, swap one colour everywhere or pick colours, with mirror drawing for symmetrical sprites and undo. Your edits stay when you change the colours, contrast or background, and every download includes them.' },
       { q: 'Can I use a classic console palette?', a: 'Yes: PICO-8, Game Boy, Sweetie 16, Endesga 32 and 1-bit black and white are built in. Pick one under Colours and every pixel is matched to it.' },
     ],
