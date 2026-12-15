@@ -27,6 +27,8 @@ export type Options = {
   /** See-through mask from the background remover, one byte per source pixel (255 = keep).
       Leave out to keep the whole image. */
   mask?: Uint8Array | null
+  /** Shrink keeping hard edges (most common colour per area) instead of averaging. */
+  sharp?: boolean
   outline: boolean
 }
 
@@ -340,7 +342,8 @@ export function outline(d: Uint8ClampedArray, w: number, h: number, colour: Rgb)
 export function pixelate(src: ImageData, o: Options): Result {
   const w = Math.max(1, Math.min(o.width, src.width))
   const h = Math.max(1, Math.round((src.height / src.width) * w))
-  const d = shrink(o.mask ? masked(src, o.mask) : src, w, h)
+  const m = o.mask ? masked(src, o.mask) : src
+  const d = o.sharp ? shrinkSharp(m, w, h) : shrink(m, w, h)
   adjust(d, o.contrast, o.saturation)
   let palette: Rgb[]
   if (o.palette === 'none') {
@@ -496,4 +499,162 @@ export function stylize(d: Uint8ClampedArray, w: number, h: number, style: Pixel
   if (palette) quantise(d, w, palette, style.dither)
   if (style.cleanup) cleanup(d, w, h)
   if (style.shadeEdges) shadeEdges(d, w, h, palette)
+}
+
+/* ---------------------------------------------------------------- art that is already pixel art
+   An enlarged sprite or a screenshot of a pixel game is a grid of solid blocks, often at an
+   odd scale (14.5 screen pixels per art pixel) with slightly soft borders. Shrinking that by
+   averaging blends neighbouring blocks into muddy in-between colours. Instead: find the grid,
+   then read each block's colour from its middle. */
+
+export type Grid = { sx: number; sy: number; ox: number; oy: number; w: number; h: number }
+
+/** Where colours change along one axis, as positions (soft borders count once). */
+function changes(d: Uint8ClampedArray, w: number, h: number, alongX: boolean) {
+  const pos: number[] = []
+  const lines = alongX ? h : w, len = alongX ? w : h
+  const stepLine = Math.max(1, Math.floor(lines / 160))
+  for (let l = 0; l < lines; l += stepLine) {
+    let last = -9
+    for (let k = 1; k < len; k++) {
+      const a = (alongX ? l * w + k - 1 : (k - 1) * w + l) * 4
+      const b = (alongX ? l * w + k : k * w + l) * 4
+      const v = Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) + Math.abs(d[a + 3] - d[b + 3])
+      if (v > 60) {
+        if (k - last > 1) pos.push(k) // the first pixel of a soft border marks the change
+        last = k
+      }
+    }
+  }
+  return pos
+}
+
+/** The block size and offset that line up best with where colours change: a comb that is
+    tried at every size from 2 to 48 in small steps. Returns null for ordinary images. */
+function period(pos: number[]): { size: number; offset: number; score: number } | null {
+  if (pos.length < 40) return null
+  let best = { size: 0, offset: 0, score: 0 }
+  for (let p = 2; p <= 48; p += p < 8 ? 0.02 : 0.05) {
+    let c = 0, s = 0
+    for (const x of pos) { const a = (2 * Math.PI * x) / p; c += Math.cos(a); s += Math.sin(a) }
+    // how tightly the changes sit on the comb's teeth, 0 to 1; larger sizes are slightly
+    // preferred so that a size and its half do not tie
+    const score = (Math.hypot(c, s) / pos.length) * (1 + p / 400)
+    if (score > best.score) best = { size: p, offset: ((Math.atan2(s, c) / (2 * Math.PI)) * p + p) % p, score }
+  }
+  // a whole multiple of a smaller size that scores almost as well is really the smaller one
+  return best.score > 0.55 ? best : null
+}
+
+/** Find the pixel grid of art that is already pixel art, or null when the image is not. */
+export function detectGrid(src: ImageData): Grid | null {
+  const { width: w, height: h, data: d } = src
+  const px = period(changes(d, w, h, true))
+  const py = period(changes(d, w, h, false))
+  if (!px || !py) return null
+  // blocks are square in nearly all pixel art: if the two sizes differ a lot, trust neither
+  if (Math.abs(px.size - py.size) / Math.min(px.size, py.size) > 0.12) return null
+  if (px.size < 2.5) return null // 1 or 2 px blocks: not worth treating specially
+  const sx = px.size, sy = py.size
+  const ox = px.offset - sx / 2 + sx, oy = py.offset - sy / 2 + sy
+  const gx = ((ox % sx) + sx) % sx, gy = ((oy % sy) + sy) % sy
+  return { sx, sy, ox: gx, oy: gy, w: Math.max(1, Math.floor((w - gx) / sx)), h: Math.max(1, Math.floor((h - gy) / sy)) }
+}
+
+/** The art at its own size: each block's colour is the most common one in its middle half,
+    so soft borders and compression noise never leak in. Blocks of the same colour then share
+    one exact value (the average over all of them), so the art keeps its real, small palette. */
+export function unscale(src: ImageData, g: Grid): ImageData {
+  const { width: W, data: d } = src
+  const keyOf = (i: number) => (d[i + 3] < 128 ? -1 : ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3))
+  const win = new Int32Array(g.w * g.h).fill(-1)
+  const sums = new Map<number, [number, number, number, number]>()
+  const counts = new Map<number, number>()
+  for (let by = 0; by < g.h; by++)
+    for (let bx = 0; bx < g.w; bx++) {
+      counts.clear()
+      const x0 = Math.floor(g.ox + bx * g.sx + g.sx * 0.25), x1 = Math.max(x0 + 1, Math.floor(g.ox + bx * g.sx + g.sx * 0.75))
+      const y0 = Math.floor(g.oy + by * g.sy + g.sy * 0.25), y1 = Math.max(y0 + 1, Math.floor(g.oy + by * g.sy + g.sy * 0.75))
+      let bestKey = -1, bestN = 0
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const k = keyOf((y * W + x) * 4)
+          const n = (counts.get(k) ?? 0) + 1
+          counts.set(k, n)
+          if (n > bestN) { bestN = n; bestKey = k }
+        }
+      win[by * g.w + bx] = bestKey
+      if (bestKey < 0) continue
+      const acc = sums.get(bestKey) ?? [0, 0, 0, 0]
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const i = (y * W + x) * 4
+          if (keyOf(i) === bestKey) { acc[0] += d[i]; acc[1] += d[i + 1]; acc[2] += d[i + 2]; acc[3]++ }
+        }
+      sums.set(bestKey, acc)
+    }
+  // near-identical colours (one step apart, from noise) become one
+  const keys = [...sums.keys()].sort((a, b) => sums.get(b)![3] - sums.get(a)![3])
+  const merged = new Map<number, number>()
+  const kept: { k: number; r: number; g: number; b: number }[] = []
+  for (const k of keys) {
+    const a = sums.get(k)!
+    const r = a[0] / a[3], gg = a[1] / a[3], b = a[2] / a[3]
+    const twin = kept.find((q) => dist(q.r, q.g, q.b, r, gg, b) < 9 * 14 * 14)
+    if (twin) merged.set(k, twin.k)
+    else { kept.push({ k, r, g: gg, b }); merged.set(k, k) }
+  }
+  const colour = new Map(kept.map((q) => [q.k, [Math.round(q.r), Math.round(q.g), Math.round(q.b)]]))
+  const out = new Uint8ClampedArray(g.w * g.h * 4)
+  for (let p = 0; p < win.length; p++) {
+    if (win[p] < 0) continue
+    const c = colour.get(merged.get(win[p])!)!
+    out[p * 4] = c[0]; out[p * 4 + 1] = c[1]; out[p * 4 + 2] = c[2]; out[p * 4 + 3] = 255
+  }
+  return { width: g.w, height: g.h, data: out, colorSpace: 'srgb' } as ImageData
+}
+
+/** Shrink keeping hard edges: each output pixel takes the most common colour of the area it
+    covers (colours within a small step count as one), instead of the average. Right for
+    flat art, cartoons and pixel art; photos look better averaged. */
+export function shrinkSharp(src: ImageData, w: number, h: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(w * h * 4)
+  const sx = src.width / w, sy = src.height / h
+  const s = src.data
+  const counts = new Map<number, number>()
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.floor(y * sy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * sy))
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.floor(x * sx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * sx))
+      counts.clear()
+      let bestKey = -1, bestN = 0
+      for (let yy = y0; yy < y1; yy++)
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * src.width + xx) * 4
+          const k = s[i + 3] < 128 ? -1 : ((s[i] >> 4) << 8) | ((s[i + 1] >> 4) << 4) | (s[i + 2] >> 4)
+          const n = (counts.get(k) ?? 0) + 1
+          counts.set(k, n)
+          if (n > bestN) { bestN = n; bestKey = k }
+        }
+      const o = (y * w + x) * 4
+      if (bestKey < 0) continue
+      let r = 0, g = 0, b = 0, n = 0
+      for (let yy = y0; yy < y1; yy++)
+        for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * src.width + xx) * 4
+          if (s[i + 3] >= 128 && (((s[i] >> 4) << 8) | ((s[i + 1] >> 4) << 4) | (s[i + 2] >> 4)) === bestKey) { r += s[i]; g += s[i + 1]; b += s[i + 2]; n++ }
+        }
+      out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255
+    }
+  }
+  return out
+}
+
+/** Flat art (cartoons, pixel art, logos) has few distinct colours; photos have thousands. */
+export function looksFlat(src: ImageData) {
+  const seen = new Set<number>()
+  const d = src.data
+  const step = Math.max(1, Math.floor(d.length / 4 / 60000)) * 4
+  for (let i = 0; i < d.length; i += step) if (d[i + 3] >= 128) seen.add(((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3))
+  return seen.size < 1500
 }

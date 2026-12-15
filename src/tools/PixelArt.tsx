@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download } from 'lucide-react'
 import { baseName, canvas, download, encode, loadImage } from '../lib/files'
 import { DropZone, ErrorNote, OpenAnother, Segmented, Spinner } from './shared'
-import { PALETTES, autoMask, pixelate, type Options, type Result } from './pixelart/engine'
+import { PALETTES, autoMask, detectGrid, looksFlat, pixelate, unscale, type Grid, type Options, type Result } from './pixelart/engine'
 import { aiCutout, download as downloadModel, isDownloaded, modelSize, type Model } from './pixelart/ai'
 import sceneUrl from '../assets/packs/fantasy-tanks/arcane-hero.webp'
 import spriteUrl from '../assets/demo/tank.webp'
@@ -69,7 +69,13 @@ async function png(r: Result, scale: number) {
 
 export default function PixelArt() {
   const [name, setName] = useState('')
-  const [src, setSrc] = useState<ImageData | null>(null)
+  const [raw, setRaw] = useState<ImageData | null>(null)
+  // art that is already pixel art: its grid, the art at its own size, and whether to use it
+  const [grid, setGrid] = useState<Grid | null>(null)
+  const [native, setNative] = useState<ImageData | null>(null)
+  const [useGrid, setUseGrid] = useState(true)
+  const [sharp, setSharp] = useState(false)
+  const src = useGrid && native ? native : raw
   const [original, setOriginal] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -103,14 +109,24 @@ export default function PixelArt() {
     setLoading(true)
     try {
       const data = await readPixels(file)
-      setSrc(data)
+      const g = detectGrid(data)
+      const n = g && g.w >= 8 && g.h >= 8 ? unscale(data, g) : null
+      setRaw(data)
+      setGrid(n ? g : null)
+      setNative(n)
+      setUseGrid(true)
+      setSharp(looksFlat(data))
       setName(fileName)
       setOriginal((old) => {
         if (old) URL.revokeObjectURL(old)
         return URL.createObjectURL(file)
       })
-      // a sensible starting width: 96 px, or the image's own width if it is smaller
-      setWidth(Math.max(MIN_W, Math.min(96, data.width)))
+      // a sensible starting width: pixel art keeps its own size; others start at 96 px
+      setWidth(n ? n.width : Math.max(MIN_W, Math.min(96, data.width)))
+      setPalette(n ? 'none' : 'auto')
+      // pixel art's colours are already final; other images get a small boost
+      setContrast(n ? 0 : 10)
+      setSaturation(n ? 0 : 15)
       aiCache.current.clear()
       setBgMode('keep')
       setOutline(false)
@@ -139,6 +155,8 @@ export default function PixelArt() {
     isDownloaded(model).then((ok) => setReady((r) => ({ ...r, [model]: ok }))).catch(() => {})
     modelSize(model).then((b) => setSizeMb(Math.round(b / 1e6))).catch(() => {})
   }, [bgMode, model])
+
+  useEffect(() => aiCache.current.clear(), [src])
 
   // the see-through mask for the chosen background setting
   useEffect(() => {
@@ -177,10 +195,10 @@ export default function PixelArt() {
   useEffect(() => {
     if (!src) return
     const t = window.setTimeout(() => {
-      setResult(pixelate(src, { width, palette, colours, dither, contrast, saturation, mask: bgMode === 'keep' ? null : mask, outline }))
+      setResult(pixelate(src, { width, palette, colours, dither, contrast, saturation, mask: bgMode === 'keep' ? null : mask, outline, sharp }))
     }, 40)
     return () => window.clearTimeout(t)
-  }, [src, width, palette, colours, dither, contrast, saturation, bgMode, mask, outline])
+  }, [src, width, palette, colours, dither, contrast, saturation, bgMode, mask, outline, sharp])
 
   useEffect(() => {
     const c = view.current
@@ -264,6 +282,15 @@ export default function PixelArt() {
 
         {/* settings */}
         <div className="card space-y-5 p-5">
+          {grid && native && raw && (
+            <div className="space-y-2 rounded-[16px] bg-ink-sunk p-3.5 text-sm">
+              <p><strong>This is already pixel art.</strong> It is {native.width} × {native.height} pixels, each shown about {grid.sx.toFixed(1)} times bigger. Using its own pixel grid keeps every pixel crisp.</p>
+              <label className="flex items-center gap-2.5 font-semibold">
+                <input type="checkbox" className="h-4 w-4" checked={useGrid} onChange={(e) => { setUseGrid(e.target.checked); setWidth(e.target.checked ? native.width : Math.min(96, raw.width)) }} />
+                Use its own pixel grid
+              </label>
+            </div>
+          )}
           <div>
             <label htmlFor="pa-width" className="label">Size</label>
             <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-3">
@@ -271,6 +298,10 @@ export default function PixelArt() {
               <span className="text-right text-sm font-semibold">{Math.min(width, src.width)} px</span>
             </div>
             <p className="hint mt-1.5">Pixels wide. Sprites are usually 32 to 64; scenes 96 to 192.</p>
+            <div className="mt-2">
+              <Segmented label="How to shrink" value={sharp ? 'sharp' : 'smooth'} onChange={(v) => setSharp(v === 'sharp')} options={[{ value: 'sharp', label: 'Sharp' }, { value: 'smooth', label: 'Smooth' }]} />
+              <p className="hint mt-1.5">{sharp ? 'Keeps the most common colour in each spot: hard edges, best for drawings, cartoons and pixel art.' : 'Blends each spot into one colour: best for photos and renders.'}</p>
+            </div>
           </div>
 
           <div>
