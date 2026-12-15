@@ -180,7 +180,8 @@ def _common(form):
                 keep_colors=_colors(form.get("keep_colors")),
                 keep_tol=_num(form, "keep_tol", 30),
                 edge_smooth=_num(form, "edge_smooth", 1.0),
-                soft_edges=form.get("soft_edges") == "1")
+                soft_edges=form.get("soft_edges") == "1",
+                keep="all" if form.get("characters") == "all" else "one")
 
 
 def _style(form):
@@ -249,6 +250,22 @@ def _check_size(src):
                         "Trim it to one or two loops first")
 
 
+def _characters(frames, meta, samples=12):
+    """How many characters the clip shows, from a quick cut-out of a few frames.  The page
+    keeps all of them when there are two or more."""
+    from background import count_subjects, remove_background
+    if not frames:
+        return meta
+    picks = [frames[int(i)] for i in np.linspace(0, len(frames) - 1, min(samples, len(frames)))]
+    try:
+        _, masks, _ = remove_background(picks, "auto", fringe=False, keep="all", edge_smooth=0,
+                                        ref_frames=frames)
+        n = count_subjects(masks)
+    except Exception:                      # counting is a hint; never block loading a clip
+        return meta
+    return dict(meta, characters=n)
+
+
 def _native_pixels(frames, meta):
     """A clip that is already pixel art, shown enlarged, is rebuilt at its own size: one pixel
     per art pixel, in its exact colours.  Every later step then works on the true pixels, and
@@ -287,6 +304,7 @@ def _load_clip(clip):
     frames, durations, meta = load_animation(srcs[0], max_side=WEB_MAX_SIDE)
     meta["name"] = (d / "name.txt").read_text() if (d / "name.txt").exists() else "clip"
     frames, meta = _native_pixels(frames, meta)
+    meta = _characters(frames, meta)
     os.utime(d)                                    # in use: not old
     with _cache_lock:
         _clip_cache[clip] = (frames, durations, meta)
@@ -311,6 +329,7 @@ def _clip_from_request():
     frames, durations, meta = load_animation(src, max_side=WEB_MAX_SIDE)
     meta["name"] = (d / "name.txt").read_text()
     frames, meta = _native_pixels(frames, meta)
+    meta = _characters(frames, meta)
     return frames, durations, meta
 
 

@@ -3,7 +3,7 @@ import { Download, Pencil, Check, Play, Pause } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { baseName, canvas, download, encode, loadImage } from '../lib/files'
 import { DropZone, ErrorNote, OpenAnother, Segmented, Spinner } from './shared'
-import { PALETTES, autoMask, detectGrid, kmeans, looksFlat, pixelate, unscale, type Grid, type Options, type Result, type Rgb } from './pixelart/engine'
+import { PALETTES, autoMask, countFigures, detectGrid, figures, keepMain, kmeans, looksFlat, pixelate, unscale, type Grid, type Options, type Result, type Rgb } from './pixelart/engine'
 import { MAX_FRAMES, encodeGif, readAnimation, sheetCanvas, type Animation } from './pixelart/anim'
 import { EditLayer, compose } from './pixelart/edits'
 import PixelEditor from './pixelart/PixelEditor'
@@ -127,6 +127,9 @@ export default function PixelArt() {
   const [thinking, setThinking] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const [mask, setMask] = useState<Uint8Array | null>(null)
+  // several characters: how many were found, and whether to keep them all or the main one
+  const [who, setWho] = useState<'all' | 'one'>('all')
+  const [animFigures, setAnimFigures] = useState(0)
   const aiCache = useRef(new Map<string, Uint8Array>())
 
   const [results, setResults] = useState<Result[]>([])
@@ -167,6 +170,7 @@ export default function PixelArt() {
         n = g && g.w >= 8 && g.h >= 8 ? unscale(data, g) : null
       }
       setAnim(a)
+      setWho('all')
       setFrame(0)
       setPlaying(true)
       setResults([])
@@ -258,7 +262,8 @@ export default function PixelArt() {
     if (!src || !srcFrames.length) return
     const opts = { width, palette, colours, dither, contrast, saturation, outline, sharp }
     if (!anim) {
-      const t = window.setTimeout(() => setResults([pixelate(src, { ...opts, mask: bgMode === 'keep' ? null : mask })]), 40)
+      const m = bgMode === 'keep' ? null : mask && who === 'one' ? keepMain(mask, src.width, src.height) : mask
+      const t = window.setTimeout(() => setResults([pixelate(src, { ...opts, mask: m })]), 40)
       return () => window.clearTimeout(t)
     }
     // an animation: every frame, with one palette for all of them, a few frames at a time
@@ -267,11 +272,23 @@ export default function PixelArt() {
       const cache = maskCache.current
       const key = `${strength}/${shadows}`
       if (cache.key !== key || cache.frames !== srcFrames) maskCache.current = { key, frames: srcFrames, masks: new Map() }
-      const maskOf = (i: number) => {
-        if (bgMode !== 'auto') return null
+      const rawMask = (i: number) => {
         const m = maskCache.current.masks
         if (!m.has(i)) m.set(i, maskAuto(srcFrames[i], strength, shadows))
         return m.get(i)!
+      }
+      const maskOf = (i: number) => {
+        if (bgMode !== 'auto') return null
+        const m = rawMask(i)
+        return who === 'one' ? keepMain(m, srcFrames[i].width, srcFrames[i].height) : m
+      }
+      // how many characters: counted on up to 12 frames spread over the clip
+      if (bgMode === 'auto') {
+        const n = srcFrames.length, k = Math.min(12, n)
+        const at = Array.from(new Set(Array.from({ length: k }, (_, j) => Math.round((j * (n - 1)) / Math.max(1, k - 1)))))
+        setAnimFigures(countFigures(at.map((i) => figures(rawMask(i), srcFrames[i].width, srcFrames[i].height).figures.length)))
+      } else {
+        setAnimFigures(0)
       }
       let fixed: Rgb[] | null = null
       if (palette === 'auto') {
@@ -295,7 +312,7 @@ export default function PixelArt() {
       setResults(out)
     }, 60)
     return () => { cancelled = true; window.clearTimeout(t); setProgress(null) }
-  }, [src, srcFrames, anim, width, palette, colours, dither, contrast, saturation, bgMode, mask, strength, shadows, outline, sharp])
+  }, [src, srcFrames, anim, width, palette, colours, dither, contrast, saturation, bgMode, mask, strength, shadows, outline, sharp, who])
 
   // play the animation, each frame for its own time
   useEffect(() => {
@@ -365,6 +382,11 @@ export default function PixelArt() {
     }
   }
 
+  const stillFigures = useMemo(
+    () => (!anim && src && mask && bgMode !== 'keep' && mask.length === src.width * src.height ? figures(mask, src.width, src.height).figures.length : 0),
+    [anim, src, mask, bgMode],
+  )
+  const figureCount = bgMode === 'keep' ? 0 : anim ? animFigures : stillFigures
   const swatches = useMemo(() => (anim ? allColours(results) : art?.palette ?? []), [anim, results, art])
 
   const height = useMemo(() => (src ? Math.max(1, Math.round((src.height / src.width) * Math.min(width, src.width))) : 0), [src, width])
@@ -552,6 +574,19 @@ export default function PixelArt() {
                     Also remove soft shadows
                   </label>
                   <p className="hint">Best for a subject on a plain or gradient background. Raise the strength if bits of background stay; lower it if the subject loses parts. For busy photos, use AI.</p>
+                </div>
+              )}
+              {figureCount > 1 && (
+                <div className="mt-3 space-y-1.5">
+                  <Segmented
+                    label="Characters"
+                    value={who}
+                    onChange={setWho}
+                    options={[{ value: 'all', label: `Keep all ${figureCount}` }, { value: 'one', label: 'Main one only' }]}
+                  />
+                  <p className="hint">
+                    Found {figureCount} separate figures (characters, or effects such as a blast). {who === 'all' ? 'All of them are kept.' : 'Only the biggest is kept in each frame.'}
+                  </p>
                 </div>
               )}
               {bgMode === 'ai' && (

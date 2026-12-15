@@ -197,6 +197,14 @@
     if (m.has_alpha) facts.push('transparent background');
     if (m.scaled) facts.push('shrunk to fit');
     if (m.pixel_grid) facts.push('pixel art');
+    if (m.characters > 1) facts.push(`${m.characters} characters`);
+    // two or more characters (or a character and a big effect): keep every one of them
+    const many = m.characters > 1;
+    $('#charsBox').hidden = !many;
+    pick('characters', many ? 'all' : 'one');
+    if (many) {
+      $('#charsHint').textContent = `Found ${m.characters} separate figures (characters or effects such as a blast). The cut-out keeps all of them; choose Main one only to keep just the biggest.`;
+    }
     $('#clipFacts').textContent = facts.join(', ');
     // a clip that is already pixel art: keep it exactly as drawn, unless the person changes it
     const pg = m.pixel_grid;
@@ -331,6 +339,7 @@
     ai: 'An AI model finds the character, even in cartoon and film scenes. Takes a second or two per frame.',
     none: 'Leaves the picture as it is. Use this if your clip is already transparent.',
   };
+  $$('input[name="characters"]').forEach((r) => r.addEventListener('change', () => schedulePreview()));
   $$('input[name="bg"]').forEach((r) => r.addEventListener('change', async () => {
     $('#bgHint').textContent = BG_HINTS[radio('bg')];
     if (radio('bg') === 'ai') await refreshAi();
@@ -449,6 +458,7 @@
     fd.append('bg', radio('bg'));
     fd.append('defringe', chk('#defringe'));
     fd.append('pockets', chk('#pockets'));
+    fd.append('characters', radio('characters') || 'one');
     fd.append('smooth', chk('#smooth'));
     fd.append('edge_smooth', val('#edgeSmooth'));
     fd.append('denoise', val('#denoise'));

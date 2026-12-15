@@ -12,7 +12,7 @@ def run_pipeline(frames, denoise="none", deblur="none", blur_sigma=1.5,
                  bg="none", smooth=False, defringe=True, pockets=True,
                  colors=None, color_tol=30, color_mode="everywhere",
                  keep_colors=None, keep_tol=30, edge_smooth=1.0, base_out=None,
-                 bg_ref=None, soft_edges=False, ai_model="auto", progress=None):
+                 bg_ref=None, soft_edges=False, ai_model="auto", keep="one", progress=None):
     """Return (rgba_frames, info). info records what was actually applied.
 
     progress(fraction, stage): optional callback for the page's progress bar.  When every
@@ -29,7 +29,7 @@ def run_pipeline(frames, denoise="none", deblur="none", blur_sigma=1.5,
             defringe=defringe, pockets=pockets, colors=colors, color_tol=color_tol,
             color_mode=color_mode, keep_colors=keep_colors, keep_tol=keep_tol,
             edge_smooth=edge_smooth, base_out=base_out, bg_ref=bg_ref,
-            soft_edges=soft_edges, ai_model=ai_model))
+            soft_edges=soft_edges, ai_model=ai_model, keep=keep))
     info = {}
     if denoise != "none":
         frames = restore_frames(frames, denoise, "none")
@@ -47,13 +47,14 @@ def run_pipeline(frames, denoise="none", deblur="none", blur_sigma=1.5,
         extra = dict(ai_model=ai_model) if bg == "ai" else {}
         _, masks, used = remove_background(seg_frames, bg, smooth=smooth, fringe=False,
                                          pockets=pockets, edge_smooth=edge_smooth,
-                                         ref_frames=bg_ref, **extra)
+                                         ref_frames=bg_ref, keep=keep, **extra)
         frames, masks = apply_background(frames, masks, ref_frames=seg_frames,
                                          fringe=defringe and used != "existing",
                                          edge_smooth=0.0 if used == "existing" else edge_smooth,
                                          soft=soft_edges)
         frames = apply_masks(frames, masks)
         info["bg_method"] = used
+        info["characters"] = keep
         if used == "ai":
             from ai_cutout import masks_ai
             info["ai_model"] = masks_ai.last_model

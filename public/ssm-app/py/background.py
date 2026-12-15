@@ -231,6 +231,36 @@ def refine_mask(mask, open_k=3, close_k=5, keep_largest=True, fill_holes=True):
     return m.astype(bool)
 
 
+SUBJECT_SHARE = 0.25     # a piece at least this share of the biggest one counts as a character
+SUBJECT_MIN = 0.001      # ... and at least this share of the picture
+
+
+def subjects(mask):
+    """Boxes (x, y, w, h) of the separate figures in one mask, biggest first.  Small gaps are
+    bridged first, so a hand or a sword that is drawn apart still belongs to its body."""
+    m = mask.astype(np.uint8)
+    if not m.any():
+        return []
+    r = max(1, int(round(min(m.shape) * 0.01)))
+    m = cv2.dilate(m, _kernel(2 * r + 1))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    if n <= 1:
+        return []
+    area = stats[1:, cv2.CC_STAT_AREA]
+    big = np.flatnonzero(area >= max(SUBJECT_SHARE * area.max(), SUBJECT_MIN * m.size))
+    big = big[np.argsort(-area[big])]
+    return [tuple(int(v) for v in stats[1 + k, :4]) for k in big]
+
+
+def count_subjects(masks):
+    """How many characters a clip shows: the most that appear together in at least two of the
+    frames looked at (or 15% of them).  Characters overlap and leave the picture in fights, so
+    a single frame, or the most common count, says too little."""
+    counts = sorted((len(subjects(m)) for m in masks), reverse=True)
+    need = max(2, int(np.ceil(len(counts) * 0.15))) if len(counts) > 1 else 1
+    return counts[need - 1] if len(counts) >= need else (counts[0] if counts else 0)
+
+
 def drop_specks(mask, share=0.02):
     """Remove pieces smaller than `share` of the biggest piece."""
     m = mask.astype(np.uint8)
@@ -624,8 +654,11 @@ def choose_method(frames):
 
 def remove_background(frames, method="auto", refine=True, smooth=False,
                       feather=0, fringe=True, pockets=True, edge_smooth=1.0, ref_frames=None,
-                      soft=False, **kw):
+                      soft=False, keep="one", **kw):
     """Return (rgba_frames, masks, method_used).
+
+    keep: "one" keeps the main character (stray leftovers go); "all" keeps every character
+    (two fighters, a crowd), dropping only specks.
 
     ref_frames: the whole clip, when `frames` is only part of it (the page's preview
     cuts out one frame).  Auto decides from it and the motion method reads it."""
@@ -651,6 +684,8 @@ def remove_background(frames, method="auto", refine=True, smooth=False,
     if refine and method == "ai":
         # several pieces may be the character (an ear, a raised hand), so only specks go
         masks = [drop_specks(refine_mask(m, keep_largest=False, fill_holes=False)) for m in masks]
+    elif refine and keep == "all":
+        masks = [drop_specks(refine_mask(m, keep_largest=False, fill_holes=not trapped)) for m in masks]
     elif refine:
         masks = [refine_mask(m, fill_holes=not trapped) for m in masks]
     if trapped:

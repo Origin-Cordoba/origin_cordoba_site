@@ -77,6 +77,14 @@
           <div class="meter" id="aiMeter" hidden><span id="aiMeterBar"></span></div>
           <p class="hint" id="aiProgress" aria-live="polite"></p>
         </div>
+        <div class="sub" id="charsBox" hidden>
+          <p class="sub-label">Characters</p>
+          <div class="seg seg2" role="radiogroup" aria-label="Characters">
+            <label><input type="radio" name="characters" value="all" checked><span>Keep all</span></label>
+            <label><input type="radio" name="characters" value="one"><span>Main one only</span></label>
+          </div>
+          <p class="hint" id="charsHint"></p>
+        </div>
       </fieldset>
 
       <div class="field">

@@ -777,3 +777,84 @@ export function looksFlat(src: ImageData) {
   for (let i = 0; i < d.length; i += step) if (d[i + 3] >= 128) seen.add(((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3))
   return seen.size < 1500
 }
+
+/* ------------------------------------------------------------------ several characters */
+
+/** Grow a mask by r pixels in every direction (a square), in two quick passes. */
+function grow(m: Uint8Array, w: number, h: number, r: number) {
+  const a = new Uint8Array(w * h), b = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    let run = 0
+    // count of set pixels in the window [x - r, x + r]
+    for (let x = 0; x < Math.min(w, r); x++) run += m[y * w + x] >= 128 ? 1 : 0
+    for (let x = 0; x < w; x++) {
+      if (x + r < w) run += m[y * w + x + r] >= 128 ? 1 : 0
+      if (x - r - 1 >= 0) run -= m[y * w + x - r - 1] >= 128 ? 1 : 0
+      a[y * w + x] = run > 0 ? 1 : 0
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let run = 0
+    for (let y = 0; y < Math.min(h, r); y++) run += a[y * w + x]
+    for (let y = 0; y < h; y++) {
+      if (y + r < h) run += a[(y + r) * w + x]
+      if (y - r - 1 >= 0) run -= a[(y - r - 1) * w + x]
+      b[y * w + x] = run > 0 ? 1 : 0
+    }
+  }
+  return b
+}
+
+/** The separate figures in a mask: each one's label in `labels` (1, 2, ...), biggest first, and
+    its area. Small gaps are bridged first, so a hand or a sword drawn apart stays with its body.
+    Only figures at least a quarter the size of the biggest (and 0.1% of the picture) count. */
+export function figures(mask: Uint8Array, w: number, h: number) {
+  const r = Math.max(1, Math.round(Math.min(w, h) * 0.01))
+  const g = grow(mask, w, h, r)
+  const lab = new Int32Array(w * h)
+  const areas: number[] = [0]
+  const stack = new Int32Array(w * h)
+  for (let p = 0; p < w * h; p++) {
+    if (!g[p] || lab[p]) continue
+    const id = areas.length
+    let n = 0, sp = 0, area = 0
+    stack[sp++] = p
+    lab[p] = id
+    while (sp) {
+      const q = stack[--sp]
+      if (mask[q] >= 128) area++
+      n++
+      const x = q % w, y = (q - x) / w
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy
+        if (X < 0 || Y < 0 || X >= w || Y >= h) continue
+        const t = Y * w + X
+        if (g[t] && !lab[t]) { lab[t] = id; stack[sp++] = t }
+      }
+    }
+    areas.push(area)
+  }
+  const most = areas.reduce((m, a) => (a > m ? a : m), 0)
+  const big = areas.map((a, id) => ({ id, a })).filter((f) => f.id > 0 && f.a >= Math.max(most * 0.25, w * h * 0.001)).sort((x, y) => y.a - x.a)
+  return { labels: lab, figures: big }
+}
+
+/** How many characters (or big effects) an animation shows: the most that appear together in
+    at least two of the frames looked at (or 15% of them). In fights they overlap and leave the
+    picture, so one frame, or the most common count, says too little. */
+export function countFigures(counts: number[]) {
+  const c = [...counts].sort((a, b) => b - a)
+  if (c.length <= 1) return c[0] ?? 0
+  const need = Math.max(2, Math.ceil(c.length * 0.15))
+  return c.length >= need ? c[need - 1] : c[0]
+}
+
+/** The mask with only the biggest figure kept. */
+export function keepMain(mask: Uint8Array, w: number, h: number) {
+  const { labels, figures: f } = figures(mask, w, h)
+  if (f.length < 2) return mask
+  const id = f[0].id
+  const out = new Uint8Array(mask.length)
+  for (let p = 0; p < mask.length; p++) if (labels[p] === id) out[p] = mask[p]
+  return out
+}
