@@ -376,7 +376,8 @@ def preview_frames(frames, target_h=None, n=16, dither="ordered", max_side=1280,
 # block's colour from its middle, so the art comes back exactly as drawn.
 
 def _changes(rgba, along_x):
-    """Positions where the colour changes along one axis (a soft border counts once)."""
+    """Positions where the colour changes along one axis.  A soft (blurred) border counts
+    once, at its middle, so enlarged art that was smoothed still lines up with its grid."""
     a = rgba.astype(np.int16)
     if not along_x:
         a = a.transpose(1, 0, 2)
@@ -384,44 +385,79 @@ def _changes(rgba, along_x):
     d = np.abs(np.diff(lines, axis=1)).sum(axis=2) > 60
     pos = []
     for row in d:
-        idx = np.flatnonzero(row) + 1
+        idx = np.flatnonzero(row)
         if idx.size:
-            keep = np.concatenate([[True], np.diff(idx) > 1])
-            pos.append(idx[keep])
-    return np.concatenate(pos) if pos else np.zeros(0, int)
+            br = np.flatnonzero(np.diff(idx) > 1)
+            start = np.concatenate([[0], br + 1])
+            end = np.concatenate([br, [idx.size - 1]])
+            pos.append((idx[start] + idx[end]) / 2 + 1)
+    return np.concatenate(pos) if pos else np.zeros(0)
 
 
-def _period(pos):
-    """Block size and offset that line up best with the colour changes (a comb tried at every
-    size from 2 to 48), or None for ordinary images."""
+_SIZES = np.concatenate([np.arange(2, 8, 0.02), np.arange(8, 48, 0.05)])
+
+
+def _comb(pos):
+    """(block size, offset, score): the size whose grid lines up best with the colour changes
+    (a comb tried at every size from 2 to 48).  Ordinary pictures score about 0.2 or less."""
     if pos.size < 40:
         return None
-    sizes = np.concatenate([np.arange(2, 8, 0.02), np.arange(8, 48, 0.05)])
-    ang = 2 * np.pi * pos[None, :] / sizes[:, None]
+    pos = pos[:: max(1, pos.size // 4000)]                 # plenty for a clear answer, and quick
+    ang = 2 * np.pi * pos[None, :] / _SIZES[:, None]
     c, s = np.cos(ang).sum(axis=1), np.sin(ang).sum(axis=1)
-    score = np.hypot(c, s) / pos.size * (1 + sizes / 400)
+    score = np.hypot(c, s) / pos.size * (1 + _SIZES / 400)
     k = int(score.argmax())
-    if score[k] <= 0.55:
-        return None
-    p = float(sizes[k])
-    return p, (np.arctan2(s[k], c[k]) / (2 * np.pi) * p + p) % p
+    p = float(_SIZES[k])
+    return p, (np.arctan2(s[k], c[k]) / (2 * np.pi) * p + p) % p, float(score[k])
 
 
-def detect_grid(rgba):
-    """(sx, sy, ox, oy, w, h) for a frame that is already pixel art, else None."""
+def _period(pos, floor=0.55):
+    r = _comb(pos)
+    return (r[0], r[1]) if r and r[2] > floor else None
+
+
+def _frame_grid(rgba, floor):
+    """(sx, sy, ox, oy, w, h, score) for one frame, or None."""
     h, w = rgba.shape[:2]
-    px, py = _period(_changes(rgba, True)), _period(_changes(rgba, False))
-    if not px or not py:
+    px, py = _comb(_changes(rgba, True)), _comb(_changes(rgba, False))
+    if not px or not py or min(px[2], py[2]) <= floor:
         return None
     sx, sy = px[0], py[0]
     if abs(sx - sy) / min(sx, sy) > 0.12 or sx < 2.5:
         return None
-    ox = (px[1] - sx / 2) % sx
-    oy = (py[1] - sy / 2) % sy
+    # the comb's offset is where block edges fall, which is where the first block starts
+    ox = px[1] % sx
+    oy = py[1] % sy
     gw, gh = int((w - ox) // sx), int((h - oy) // sy)
     if gw < 8 or gh < 8:
         return None
-    return sx, sy, ox, oy, gw, gh
+    return sx, sy, ox, oy, gw, gh, min(px[2], py[2])
+
+
+def detect_grid(rgba):
+    """(sx, sy, ox, oy, w, h) for a frame that is already pixel art, else None."""
+    g = _frame_grid(rgba, 0.42)
+    return g[:6] if g else None
+
+
+def detect_clip_grid(frames, samples=5):
+    """The pixel grid of a clip that is already pixel art, else None.  A few frames are looked
+    at; when most of them show the same grid, a weaker match is enough, which catches GIFs that
+    were smoothed or recompressed when they were enlarged."""
+    if not frames:
+        return None
+    if len(frames) < 3:
+        return detect_grid(frames[0])
+    picks = [frames[int(i)] for i in np.linspace(0, len(frames) - 1, min(samples, len(frames)))]
+    found = [g for g in (_frame_grid(f, 0.35) for f in picks) if g]
+    if len(found) < max(2, int(np.ceil(len(picks) * 0.6))):
+        return None
+    size = float(np.median([g[0] for g in found]))
+    agree = [g for g in found if abs(g[0] - size) / size <= 0.03]
+    if len(agree) < max(2, int(np.ceil(len(picks) * 0.6))):
+        return None
+    best = max(agree, key=lambda g: g[6])
+    return best[:6]
 
 
 def _key(rgba):
@@ -430,47 +466,58 @@ def _key(rgba):
 
 
 def unscale_frames(frames, grid):
-    """Every frame at the art's own size.  Each block takes the most common colour in its
-    middle half; blocks of the same colour (across all frames) then share one exact value, and
-    colours one noise step apart become one, so the art keeps its real, small palette."""
+    """Every frame at the art's own size.  Each block takes the most common colour among up to
+    4 x 4 samples from its middle half; blocks of the same colour (across all frames) then share
+    one exact value, and colours one noise step apart become one, so the art keeps its real,
+    small palette."""
     sx, sy, ox, oy, gw, gh = grid
-    xs = [(int(ox + i * sx + sx * .25), max(int(ox + i * sx + sx * .25) + 1, int(ox + i * sx + sx * .75))) for i in range(gw)]
-    ys = [(int(oy + j * sy + sy * .25), max(int(oy + j * sy + sy * .25) + 1, int(oy + j * sy + sy * .75))) for j in range(gh)]
-    wins, sums = [], {}
+
+    def samples(o, s, n, limit):
+        # up to 4 sample positions per block, spread over its middle half
+        k = max(1, min(4, int(s * .5)))
+        t = (np.arange(k) + .5) / k * .5 + .25
+        idx = np.floor(o + np.arange(n)[:, None] * s + t[None, :] * s).astype(np.int64)
+        return np.clip(idx, 0, limit - 1)
+
+    h, w = frames[0].shape[:2]
+    X, Y = samples(ox, sx, gw, w), samples(oy, sy, gh, h)
+    kx, ky = X.shape[1], Y.shape[1]
+    wins, keys_all, rgb_all = [], [], []
     for f in frames:
-        keys = _key(f)
-        win = np.full((gh, gw), -1, np.int32)
-        for j, (y0, y1) in enumerate(ys):
-            for i, (x0, x1) in enumerate(xs):
-                blk = keys[y0:y1, x0:x1].ravel()
-                vals, counts = np.unique(blk, return_counts=True)
-                k = int(vals[counts.argmax()])
-                win[j, i] = k
-                if k >= 0:
-                    sel = f[y0:y1, x0:x1][keys[y0:y1, x0:x1] == k][:, :3].astype(np.float64)
-                    acc = sums.setdefault(k, [0.0, 0.0, 0.0, 0])
-                    acc[0] += sel[:, 0].sum(); acc[1] += sel[:, 1].sum(); acc[2] += sel[:, 2].sum(); acc[3] += len(sel)
+        blk = f[Y[:, None, :, None], X[None, :, None, :]]          # gh, gw, ky, kx, 4
+        blk = blk.reshape(gh, gw, ky * kx, 4)
+        keys = _key(blk)                                            # gh, gw, n
+        same = (keys[..., :, None] == keys[..., None, :]).sum(-1)   # votes for each sample
+        pick = same.argmax(-1)
+        win = np.take_along_axis(keys, pick[..., None], -1)[..., 0]
         wins.append(win)
-    # one exact colour per key; near-identical colours merge into the more common one
+        hit = keys == win[..., None]
+        keys_all.append(keys[hit])
+        rgb_all.append(blk[..., :3][hit].astype(np.float64))
+    keys_all = np.concatenate(keys_all)
+    rgb_all = np.concatenate(rgb_all)
+    ok = keys_all >= 0
+    uk, inv, counts = np.unique(keys_all[ok], return_inverse=True, return_counts=True)
+    mean = np.stack([np.bincount(inv, rgb_all[ok][:, c], len(uk)) for c in range(3)], 1) / counts[:, None]
+    # near-identical colours merge into the more common one
     kept, merged = [], {}
-    for k in sorted(sums, key=lambda q: -sums[q][3]):
-        a = sums[k]
-        c = np.array([a[0] / a[3], a[1] / a[3], a[2] / a[3]])
+    for i in np.argsort(-counts):
+        c = mean[i]
         twin = next((q for q in kept if (((q[1] - c) * WEIGHTS) ** 2).sum() < (14 * 2) ** 2 * 3), None)
-        if twin:
-            merged[k] = twin[0]
-        else:
-            kept.append((k, c))
-            merged[k] = k
+        merged[int(uk[i])] = twin[0] if twin else int(uk[i])
+        if not twin:
+            kept.append((int(uk[i]), c))
     colour = {k: np.clip(np.rint(c), 0, 255).astype(np.uint8) for k, c in kept}
+    lut_keys = np.array(list(merged), np.int64)
+    lut_rgb = np.array([colour[merged[k]] for k in lut_keys], np.uint8).reshape(-1, 3)
+    order = np.argsort(lut_keys)
+    lut_keys, lut_rgb = lut_keys[order], lut_rgb[order]
     out = []
     for win in wins:
         o = np.zeros((gh, gw, 4), np.uint8)
-        for k in np.unique(win):
-            if k < 0:
-                continue
-            m = win == k
-            o[m, :3] = colour[merged[int(k)]]
+        m = win >= 0
+        if m.any():
+            o[m, :3] = lut_rgb[np.searchsorted(lut_keys, win[m])]
             o[m, 3] = 255
         out.append(o)
     return out

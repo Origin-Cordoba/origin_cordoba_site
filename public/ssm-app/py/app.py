@@ -253,15 +253,11 @@ def _native_pixels(frames, meta):
     """A clip that is already pixel art, shown enlarged, is rebuilt at its own size: one pixel
     per art pixel, in its exact colours.  Every later step then works on the true pixels, and
     the pixel-art look can keep the art exactly as drawn."""
-    from pixelart import detect_grid, unscale_frames
+    from pixelart import detect_clip_grid, unscale_frames
     if not frames:
         return frames, meta
-    grid = detect_grid(frames[0])
-    # the same grid has to fit another frame too, so a lucky pattern is not mistaken for pixel art
-    if grid and len(frames) > 1:
-        other = detect_grid(frames[len(frames) // 2])
-        if not other or abs(other[0] - grid[0]) / grid[0] > 0.05:
-            grid = None
+    # most of a few frames have to show the same grid, so a lucky pattern is not mistaken
+    grid = detect_clip_grid(frames)
     if not grid:
         # pixel art at its true size: small, with few colours
         f = frames[0]

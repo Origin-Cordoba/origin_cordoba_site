@@ -509,22 +509,27 @@ export function stylize(d: Uint8ClampedArray, w: number, h: number, style: Pixel
 
 export type Grid = { sx: number; sy: number; ox: number; oy: number; w: number; h: number }
 
-/** Where colours change along one axis, as positions (soft borders count once). */
+/** Where colours change along one axis, as positions. A soft (blurred) border counts once,
+    at its middle, so enlarged art that was smoothed still lines up with its grid. */
 function changes(d: Uint8ClampedArray, w: number, h: number, alongX: boolean) {
   const pos: number[] = []
   const lines = alongX ? h : w, len = alongX ? w : h
   const stepLine = Math.max(1, Math.floor(lines / 160))
   for (let l = 0; l < lines; l += stepLine) {
-    let last = -9
+    let last = -9, start = -9
     for (let k = 1; k < len; k++) {
       const a = (alongX ? l * w + k - 1 : (k - 1) * w + l) * 4
       const b = (alongX ? l * w + k : k * w + l) * 4
       const v = Math.abs(d[a] - d[b]) + Math.abs(d[a + 1] - d[b + 1]) + Math.abs(d[a + 2] - d[b + 2]) + Math.abs(d[a + 3] - d[b + 3])
       if (v > 60) {
-        if (k - last > 1) pos.push(k) // the first pixel of a soft border marks the change
+        if (k - last > 1) {
+          if (start > 0) pos.push((start + last) / 2)
+          start = k
+        }
         last = k
       }
     }
+    if (start > 0) pos.push((start + last) / 2)
   }
   return pos
 }
@@ -543,7 +548,7 @@ function period(pos: number[]): { size: number; offset: number; score: number } 
     if (score > best.score) best = { size: p, offset: ((Math.atan2(s, c) / (2 * Math.PI)) * p + p) % p, score }
   }
   // a whole multiple of a smaller size that scores almost as well is really the smaller one
-  return best.score > 0.55 ? best : null
+  return best.score > 0.42 ? best : null
 }
 
 /** Find the pixel grid of art that is already pixel art, or null when the image is not. */
@@ -556,7 +561,8 @@ export function detectGrid(src: ImageData): Grid | null {
   if (Math.abs(px.size - py.size) / Math.min(px.size, py.size) > 0.12) return null
   if (px.size < 2.5) return null // 1 or 2 px blocks: not worth treating specially
   const sx = px.size, sy = py.size
-  const ox = px.offset - sx / 2 + sx, oy = py.offset - sy / 2 + sy
+  // the comb's offset is where block edges fall, which is where the first block starts
+  const ox = px.offset, oy = py.offset
   const gx = ((ox % sx) + sx) % sx, gy = ((oy % sy) + sy) % sy
   return { sx, sy, ox: gx, oy: gy, w: Math.max(1, Math.floor((w - gx) / sx)), h: Math.max(1, Math.floor((h - gy) / sy)) }
 }
