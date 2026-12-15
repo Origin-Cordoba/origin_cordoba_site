@@ -197,7 +197,7 @@ def _style(form):
     if dither not in DITHERS:
         raise UserError(f"Unknown dithering option '{dither}'")
     preset = form.get("pixel_palette", "auto")
-    if preset != "auto" and preset not in PRESETS:
+    if preset not in ("auto", "source") and preset not in PRESETS:
         raise UserError(f"Unknown palette '{preset}'")
     return dict(style="pixel", palette_size=n, dither=dither, preset=preset,
                 boost=form.get("pixel_boost", "1") == "1",
@@ -249,6 +249,35 @@ def _check_size(src):
                         "Trim it to one or two loops first")
 
 
+def _native_pixels(frames, meta):
+    """A clip that is already pixel art, shown enlarged, is rebuilt at its own size: one pixel
+    per art pixel, in its exact colours.  Every later step then works on the true pixels, and
+    the pixel-art look can keep the art exactly as drawn."""
+    from pixelart import detect_grid, unscale_frames
+    if not frames:
+        return frames, meta
+    grid = detect_grid(frames[0])
+    # the same grid has to fit another frame too, so a lucky pattern is not mistaken for pixel art
+    if grid and len(frames) > 1:
+        other = detect_grid(frames[len(frames) // 2])
+        if not other or abs(other[0] - grid[0]) / grid[0] > 0.05:
+            grid = None
+    if not grid:
+        # pixel art at its true size: small, with few colours
+        f = frames[0]
+        if max(f.shape[:2]) <= 320:
+            px = f[..., :3][f[..., 3] >= 128].reshape(-1, 3)
+            if len(px) and len(np.unique(px, axis=0)) <= 64:
+                meta = dict(meta, pixel_grid=dict(scale=1, width=f.shape[1], height=f.shape[0],
+                                                  from_width=f.shape[1], from_height=f.shape[0]))
+        return frames, meta
+    small = unscale_frames(frames, grid)
+    meta = dict(meta, pixel_grid=dict(scale=round(grid[0], 2), width=grid[4], height=grid[5],
+                                      from_width=meta.get("width"), from_height=meta.get("height")),
+                width=grid[4], height=grid[5])
+    return small, meta
+
+
 def _load_clip(clip):
     """Decoded frames of a stored clip, cached for the clip in use."""
     with _cache_lock:
@@ -261,6 +290,7 @@ def _load_clip(clip):
         raise UserError("That clip is no longer on the server. Upload it again")
     frames, durations, meta = load_animation(srcs[0], max_side=WEB_MAX_SIDE)
     meta["name"] = (d / "name.txt").read_text() if (d / "name.txt").exists() else "clip"
+    frames, meta = _native_pixels(frames, meta)
     os.utime(d)                                    # in use: not old
     with _cache_lock:
         _clip_cache[clip] = (frames, durations, meta)
@@ -284,6 +314,7 @@ def _clip_from_request():
     _check_size(src)
     frames, durations, meta = load_animation(src, max_side=WEB_MAX_SIDE)
     meta["name"] = (d / "name.txt").read_text()
+    frames, meta = _native_pixels(frames, meta)
     return frames, durations, meta
 
 

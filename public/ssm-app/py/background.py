@@ -604,11 +604,20 @@ def apply_masks(frames, masks, feather=0):
     return out
 
 
+def _plain_border(rgb, share=0.6):
+    """True when most of the border is one colour, even if the character touches the edge
+    (feet on the bottom, hair at the top): then the background is plain."""
+    q = (_border(rgb).astype(np.int32) >> 4)
+    keys = (q[:, 0] << 8) | (q[:, 1] << 4) | q[:, 2]
+    _, counts = np.unique(keys, return_counts=True)
+    return counts.max() / len(keys) >= share
+
+
 def choose_method(frames):
     if any(f[..., 3].min() < 255 for f in frames):
         return "existing"
     rgb = frames[0][..., :3].astype(np.float32)
-    if _border(rgb).std(axis=0).mean() >= 12:
+    if _border(rgb).std(axis=0).mean() >= 12 and not _plain_border(rgb):
         return "motion" if static_share(frames) >= MOTION_STATIC_SHARE else "grabcut"
     return "lineart" if looks_like_line_art(frames[0], _border_colour(rgb)) else "flood"
 

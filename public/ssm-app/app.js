@@ -107,6 +107,7 @@
     }
   }
   const radio = (name) => ($(`input[name="${name}"]:checked`) || {}).value;
+  const pick = (name, value) => { const r = $(`input[name="${name}"][value="${value}"]`); if (r) r.checked = true; };
   const fmtS = (ms) => (ms / 1000).toFixed(2).replace(/\.?0+$/, '') + '\u00a0s';
   const hexOf = (r, g, b) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
   const frameUrl = (i) => `/clip/${S.clip.clip}/frame/${i}`;
@@ -195,7 +196,29 @@
     const facts = [`${m.width} × ${m.height} px`, `${m.frame_count} frames`, fmtS(m.total_ms)];
     if (m.has_alpha) facts.push('transparent background');
     if (m.scaled) facts.push('shrunk to fit');
+    if (m.pixel_grid) facts.push('pixel art');
     $('#clipFacts').textContent = facts.join(', ');
+    // a clip that is already pixel art: keep it exactly as drawn, unless the person changes it
+    const pg = m.pixel_grid;
+    $('#pixelNote').hidden = !pg;
+    $('#origImg').classList.toggle('pix', !!pg);
+    $('#clipThumb').style.imageRendering = pg ? 'pixelated' : '';
+    if (pg) {
+      $('#pixelNote').textContent = pg.scale > 1
+        ? `This clip is already pixel art: ${pg.width} × ${pg.height} pixels, shown about ${pg.scale} times bigger. It has been rebuilt on its own pixel grid, and the Pixel art look keeps it exactly as drawn.`
+        : `This clip is already pixel art (${pg.width} × ${pg.height} pixels). The Pixel art look keeps it exactly as drawn.`;
+      pick('style', 'pixel');
+      pick('size', 'orig');
+      pick('dither', 'none');
+      $('#pixelPalette').value = 'source';
+      ['#pixelEdges', '#pixelCleanup', '#pixelBoost'].forEach((id) => { $(id).checked = false; });
+      $('#resize').value = 'nearest';
+      applyLook();
+    } else if ($('#pixelPalette').value === 'source') {
+      $('#pixelPalette').value = 'auto';
+      ['#pixelEdges', '#pixelCleanup', '#pixelBoost'].forEach((id) => { $(id).checked = true; });
+      applyLook();
+    }
     setImg($('#clipThumb'), frameUrl(0));
     $('#clipLoop').textContent = loopText(a);
     $('#clipCard').hidden = false;

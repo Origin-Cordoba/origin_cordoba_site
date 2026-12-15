@@ -210,6 +210,10 @@ def quantize_cells(cells, n=16, dither="ordered", palette=None, preset="auto",
     cells = [boost_cell(c) for c in cells] if boost else cells
     if palette is not None:
         pal = np.asarray(palette, np.uint8)
+    elif preset == "source":
+        pal = source_palette(cells)
+        if pal is None:                     # too many colours to be pixel art: pick 64
+            pal = build_palette(cells, 64)
     elif preset and preset != "auto":
         if preset not in PRESETS:
             raise ValueError(f"Unknown palette '{preset}'. Use auto or one of {sorted(PRESETS)}")
@@ -363,3 +367,119 @@ def preview_frames(frames, target_h=None, n=16, dither="ordered", max_side=1280,
     k = max(1, min(int(round(1 / s)), max_side // side))
     out = [np.repeat(np.repeat(q, k, axis=0), k, axis=1) for q in styled]
     return out, pal
+
+
+# ---------------------------------------------------------------- clips that are already pixel art
+# An enlarged sprite or a recording of a pixel game is a grid of solid blocks, often at an odd
+# scale (15.9 screen pixels per art pixel) with soft borders.  Shrinking it by averaging blends
+# neighbouring blocks into muddy in-between colours.  Instead: find the grid and read each
+# block's colour from its middle, so the art comes back exactly as drawn.
+
+def _changes(rgba, along_x):
+    """Positions where the colour changes along one axis (a soft border counts once)."""
+    a = rgba.astype(np.int16)
+    if not along_x:
+        a = a.transpose(1, 0, 2)
+    lines = a[:: max(1, a.shape[0] // 160)]
+    d = np.abs(np.diff(lines, axis=1)).sum(axis=2) > 60
+    pos = []
+    for row in d:
+        idx = np.flatnonzero(row) + 1
+        if idx.size:
+            keep = np.concatenate([[True], np.diff(idx) > 1])
+            pos.append(idx[keep])
+    return np.concatenate(pos) if pos else np.zeros(0, int)
+
+
+def _period(pos):
+    """Block size and offset that line up best with the colour changes (a comb tried at every
+    size from 2 to 48), or None for ordinary images."""
+    if pos.size < 40:
+        return None
+    sizes = np.concatenate([np.arange(2, 8, 0.02), np.arange(8, 48, 0.05)])
+    ang = 2 * np.pi * pos[None, :] / sizes[:, None]
+    c, s = np.cos(ang).sum(axis=1), np.sin(ang).sum(axis=1)
+    score = np.hypot(c, s) / pos.size * (1 + sizes / 400)
+    k = int(score.argmax())
+    if score[k] <= 0.55:
+        return None
+    p = float(sizes[k])
+    return p, (np.arctan2(s[k], c[k]) / (2 * np.pi) * p + p) % p
+
+
+def detect_grid(rgba):
+    """(sx, sy, ox, oy, w, h) for a frame that is already pixel art, else None."""
+    h, w = rgba.shape[:2]
+    px, py = _period(_changes(rgba, True)), _period(_changes(rgba, False))
+    if not px or not py:
+        return None
+    sx, sy = px[0], py[0]
+    if abs(sx - sy) / min(sx, sy) > 0.12 or sx < 2.5:
+        return None
+    ox = (px[1] - sx / 2) % sx
+    oy = (py[1] - sy / 2) % sy
+    gw, gh = int((w - ox) // sx), int((h - oy) // sy)
+    if gw < 8 or gh < 8:
+        return None
+    return sx, sy, ox, oy, gw, gh
+
+
+def _key(rgba):
+    k = ((rgba[..., 0].astype(np.int32) >> 3) << 10) | ((rgba[..., 1].astype(np.int32) >> 3) << 5) | (rgba[..., 2] >> 3)
+    return np.where(rgba[..., 3] >= ALPHA_CUT, k, -1)
+
+
+def unscale_frames(frames, grid):
+    """Every frame at the art's own size.  Each block takes the most common colour in its
+    middle half; blocks of the same colour (across all frames) then share one exact value, and
+    colours one noise step apart become one, so the art keeps its real, small palette."""
+    sx, sy, ox, oy, gw, gh = grid
+    xs = [(int(ox + i * sx + sx * .25), max(int(ox + i * sx + sx * .25) + 1, int(ox + i * sx + sx * .75))) for i in range(gw)]
+    ys = [(int(oy + j * sy + sy * .25), max(int(oy + j * sy + sy * .25) + 1, int(oy + j * sy + sy * .75))) for j in range(gh)]
+    wins, sums = [], {}
+    for f in frames:
+        keys = _key(f)
+        win = np.full((gh, gw), -1, np.int32)
+        for j, (y0, y1) in enumerate(ys):
+            for i, (x0, x1) in enumerate(xs):
+                blk = keys[y0:y1, x0:x1].ravel()
+                vals, counts = np.unique(blk, return_counts=True)
+                k = int(vals[counts.argmax()])
+                win[j, i] = k
+                if k >= 0:
+                    sel = f[y0:y1, x0:x1][keys[y0:y1, x0:x1] == k][:, :3].astype(np.float64)
+                    acc = sums.setdefault(k, [0.0, 0.0, 0.0, 0])
+                    acc[0] += sel[:, 0].sum(); acc[1] += sel[:, 1].sum(); acc[2] += sel[:, 2].sum(); acc[3] += len(sel)
+        wins.append(win)
+    # one exact colour per key; near-identical colours merge into the more common one
+    kept, merged = [], {}
+    for k in sorted(sums, key=lambda q: -sums[q][3]):
+        a = sums[k]
+        c = np.array([a[0] / a[3], a[1] / a[3], a[2] / a[3]])
+        twin = next((q for q in kept if (((q[1] - c) * WEIGHTS) ** 2).sum() < (14 * 2) ** 2 * 3), None)
+        if twin:
+            merged[k] = twin[0]
+        else:
+            kept.append((k, c))
+            merged[k] = k
+    colour = {k: np.clip(np.rint(c), 0, 255).astype(np.uint8) for k, c in kept}
+    out = []
+    for win in wins:
+        o = np.zeros((gh, gw, 4), np.uint8)
+        for k in np.unique(win):
+            if k < 0:
+                continue
+            m = win == k
+            o[m, :3] = colour[merged[int(k)]]
+            o[m, 3] = 255
+        out.append(o)
+    return out
+
+
+def source_palette(cells, limit=256):
+    """The colours the art already uses (all frames), or None if there are too many."""
+    px = opaque_pixels(cells)
+    if len(px) == 0:
+        return None
+    pal = np.unique(px.reshape(-1, 3), axis=0)
+    return pal if len(pal) <= limit else None
