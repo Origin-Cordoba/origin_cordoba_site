@@ -11,6 +11,7 @@ const AppIcons = lazy(() => import('./AppIcons'))
 const PaletteExtractor = lazy(() => import('./PaletteExtractor'))
 const ColourConverter = lazy(() => import('./ColourConverter'))
 const ModelToSprite = lazy(() => import('./ModelToSprite'))
+const PixelArt = lazy(() => import('./PixelArt'))
 
 export function WidgetLoading({ tall = false }: { tall?: boolean }) {
   return (
@@ -56,6 +57,9 @@ export default function ToolWidget({ tool }: { tool: Tool }) {
       break
     case 'model-to-sprite':
       el = <ModelToSprite />
+      break
+    case 'pixel-art':
+      el = <PixelArt />
       break
   }
   return <Suspense fallback={<WidgetLoading tall={w.kind === 'sprite-sheet-maker' || w.kind === 'model-to-sprite'} />}>{el}</Suspense>

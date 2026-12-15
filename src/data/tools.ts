@@ -10,6 +10,7 @@ import {
   SwatchBook,
   Maximize2,
   Box,
+  Grid2x2,
 } from 'lucide-react'
 import { categoryBySlug } from './categories'
 
@@ -25,6 +26,7 @@ export type ToolWidget =
   | { kind: 'palette' }
   | { kind: 'colour-converter' }
   | { kind: 'model-to-sprite' }
+  | { kind: 'pixel-art' }
 
 export type Faq = { q: string; a: string }
 
@@ -134,7 +136,7 @@ export const tools: Tool[] = [
     peek: 'Finds the loop, removes the background and lays every frame out on one grid.',
     takes: 'GIF, MP4, WebM, MOV, animated WebP or PNG',
     gives: 'A PNG sheet, plus files for Godot, Unity and Phaser',
-    seoTitle: 'Sprite Sheet Maker: turn a GIF or video into a sprite sheet',
+    seoTitle: 'Sprite Sheet Maker: make a sprite sheet from a GIF or video',
     description:
       'Free sprite sheet maker: turn a GIF or video into a sprite sheet for Godot, Unity, Phaser and more. Finds the loop and removes the background, in your browser.',
     category: 'game-assets',
@@ -379,13 +381,88 @@ export const tools: Tool[] = [
     },
   },
   {
+    slug: 'image-to-pixel-art',
+    name: 'Image to Pixel Art',
+    short: 'Turn any photo, render or drawing into pixel art, with a real colour palette.',
+    peek: 'Shrinks your image to a pixel grid, picks a palette and can cut out the background, ready for a game.',
+    takes: 'PNG, JPG, WebP or GIF',
+    gives: 'Pixel art PNG at true size and enlarged, plus the palette',
+    seoTitle: 'Image to Pixel Art Converter: turn any photo into pixel art',
+    description:
+      'Free image to pixel art converter. Turn a photo, render or drawing into pixel art with a real palette, dithering, background removal and an outline. In your browser.',
+    category: 'game-assets',
+    icon: Grid2x2,
+    keywords: ['pixel art converter', 'photo to pixel art', 'pixelate image', 'pixelator', 'pixel art maker', 'pixel art generator', '8-bit', '16-bit', 'retro', 'palette', 'pico-8', 'game boy', 'dithering', 'sprite'],
+    added: '2026-12-15',
+    featured: 2.5,
+    badge: 'New',
+    widget: { kind: 'pixel-art' },
+    steps: [
+      'Open an image, or try one of the samples.',
+      'Pick the size in pixels and the colours: from the image, or a classic palette like PICO-8 or Game Boy.',
+      'Add dithering, an outline or a see-through background if you want a game sprite.',
+      'Download the PNG enlarged for sharing, at true size for your game, and the palette.',
+    ],
+    features: [
+      ['Real pixel art, not a blur', 'Each pixel is the average of the area it covers, then snapped to a palette, so you get clean blocks of colour.'],
+      ['Palettes that look the part', 'Let it pick 4 to 64 colours from your image, or use PICO-8, Game Boy, Sweetie 16, Endesga 32 or 1-bit.'],
+      ['Ready for your game', 'Cut out the background, add a one-pixel outline and download at true size, so it drops straight into Godot, Unity or Phaser.'],
+      ['The palette as a file', 'Save the colours as a .hex file that Aseprite, Lospec and most pixel editors can load.'],
+    ],
+    faqs: [
+      { q: 'What size should my pixel art be?', a: 'For a character or object in a game, 32 to 64 pixels wide is typical. For a scene or a portrait, 96 to 192 keeps more detail. Smaller sizes look chunkier and more retro.' },
+      { q: 'Why does my result look noisy?', a: 'Busy photos have more detail than a tiny grid can hold. Try fewer colours, a smaller size, a little more contrast, or turn dithering off.' },
+      { q: 'Can I use it for game sprites?', a: 'Yes. Turn on Remove the background for a see-through PNG, add an outline, and download at true size. Then make a sprite sheet from it with the Sprite Sheet Maker or the 3D Model to Sprite Sheet tool.' },
+      privacyFaq,
+      { q: 'Can I use a classic console palette?', a: 'Yes: PICO-8, Game Boy, Sweetie 16, Endesga 32 and 1-bit black and white are built in. Pick one under Colours and every pixel is matched to it.' },
+    ],
+    guide: {
+      title: 'How to turn an image into pixel art',
+      intro: 'Pixel art is a small grid of pixels in a few chosen colours. Turning an image into pixel art means two things: shrinking it to that grid without losing what matters, and limiting the colours to a palette. Both are easy to get wrong with a normal image editor, which blurs as it shrinks and keeps thousands of colours.',
+      sections: [
+        {
+          h: 'Choose the size first',
+          p: [
+            'The width you pick is the whole design. At 32 pixels a face is a few dots; at 128 you can see the eyes. Start small, look, and go up only when something important disappears. Game characters are usually 16 to 64 pixels tall.',
+            'Simple shapes with strong outlines survive best. A busy background does not, so cut it out or crop close before you convert.',
+          ],
+        },
+        {
+          h: 'Limit the colours',
+          p: [
+            'Real pixel art uses a palette: 4 colours for a Game Boy look, 16 for PICO-8, 32 for most modern pixel games. Fewer colours look bolder and more retro. Picking colours from the image keeps the mood of the original, while a classic palette gives you an instant console style.',
+          ],
+          list: [
+            'Game Boy: 4 greens, for a handheld look.',
+            'PICO-8 and Sweetie 16: 16 bright colours, great for small games.',
+            'Endesga 32: a popular all-round palette for larger scenes.',
+            '1-bit: black and white only, best with dithering on.',
+          ],
+        },
+        {
+          h: 'Dithering, contrast and outlines',
+          p: [
+            'Dithering mixes two colours in a checker pattern so the eye sees a third, which smooths gradients like skies when you have few colours. Leave it off for flat, clean sprites.',
+            'Raise contrast and saturation a little for photos: small images look washed out otherwise. For game sprites, a dark one-pixel outline helps the character stand out from any background.',
+          ],
+        },
+        {
+          h: 'Use it in your game',
+          p: [
+            'Download the true-size PNG for your engine and let the engine enlarge it with nearest-neighbour filtering, so it stays crisp. In Godot 4 set the default texture filter to Nearest; in Unity set Filter Mode to Point. Use the enlarged PNG for itch.io pages and social posts, where you cannot control the scaling.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     slug: 'pixel-art-scaler',
     name: 'Pixel Art Scaler',
     short: 'Upscale pixel art 2x to 10x and keep every pixel sharp.',
     peek: 'Copies each pixel into a solid block, so edges stay crisp at any size.',
     takes: 'PNG, GIF or any image',
     gives: 'A PNG at 2x to 10x',
-    seoTitle: 'Pixel Art Scaler: upscale pixel art without blur',
+    seoTitle: 'Pixel Art Scaler and Upscaler: resize pixel art without blur',
     description:
       'Upscale pixel art without blur. Scale sprites 2x to 10x with nearest-neighbour resizing and download a crisp PNG. Free, in your browser.',
     category: 'game-assets',
@@ -450,7 +527,7 @@ export const tools: Tool[] = [
     peek: 'Mipmap folders, an Xcode AppIcon set and favicons, all from one square image.',
     takes: 'A square image, 1024 px or more',
     gives: 'Every icon size in a .zip',
-    seoTitle: 'App Icon Generator for Android, iOS and the web',
+    seoTitle: 'App Icon Generator online: every Android, iOS and web size',
     description:
       'Generate app icons for Android, iOS and the web from one image. Get mipmap folders, an Xcode AppIcon set and favicons in a .zip. Free, in your browser.',
     category: 'game-assets',

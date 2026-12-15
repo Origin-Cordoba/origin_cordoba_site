@@ -74,6 +74,22 @@ function visual(t) {
             ok();
           });
         </script>`
+    case 'image-to-pixel-art':
+      // the tank render beside a pixel version made on the spot (48 px wide, colours snapped to a few levels)
+      return `<div class="row gap24" style="align-items:center"><img src="${img.tank}" style="width:120px">${arrow}
+        <div class="light" style="padding:14px"><canvas id="pxa" class="crisp"></canvas></div></div>
+        <script>
+          const src = new Image(); src.src = '${img.tank}';
+          window.ready = new Promise((ok) => src.onload = () => {
+            const w = 40, h = Math.round(src.height / src.width * w), small = Object.assign(document.createElement('canvas'), { width: w, height: h });
+            const c = small.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, w, h);
+            const d = c.getImageData(0, 0, w, h), a = d.data, q = (v) => Math.round(v / 51) * 51;
+            for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 128) { a[i + 3] = 0; continue } a[i] = q(a[i]); a[i + 1] = q(a[i + 1]); a[i + 2] = q(a[i + 2]); a[i + 3] = 255 }
+            c.putImageData(d, 0, 0);
+            const el = document.getElementById('pxa'), k = Math.floor(240 / w); el.width = w * k; el.height = h * k;
+            const x = el.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(small, 0, 0, w * k, h * k); ok();
+          });
+        </script>`
     case 'app-icon-generator':
       return `<div class="row gap24" style="align-items:center">${[[150, '30%'], [104, '50%'], [72, '22%']].map(([s, r]) => `<img src="${img.logo}" style="width:${s}px;height:${s}px;border-radius:${r};object-fit:cover">`).join('')}</div>`
     case 'image-resizer':
