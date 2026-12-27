@@ -72,7 +72,7 @@
           "value": "origincordoba.vercel.app"
         }
       ],
-      "destination": "https://origincordoba.com/:path*",
+      "destination": "https://www.origincordoba.com/:path*",
       "permanent": true
     }
   ]
