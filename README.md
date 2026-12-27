@@ -1,5 +1,13 @@
 # Origin Córdoba
 
+**Use the tools: [origincordoba.com](https://www.origincordoba.com)**
+
+- [3D Model to Sprite Sheet](https://www.origincordoba.com/tools/model-to-sprite-sheet): render FBX or GLB animations as 2D sprites
+- [Sprite Sheet Maker](https://www.origincordoba.com/tools/sprite-sheet-maker): turn a GIF or video into a sprite sheet
+- [Sprite Sheet Cutter](https://www.origincordoba.com/tools/sprite-sheet-cutter): split a sheet into frames
+- [Pixel Art Scaler](https://www.origincordoba.com/tools/pixel-art-scaler): upscale pixel art without blur
+- [Fantasy Tanks](https://www.origincordoba.com/packs/fantasy-tanks): our low-poly asset pack for Unity
+
 A growing library of free browser tools for game makers and artists. Its sister site,
 Origin Thulium (the games), lives in its own repo; the two link to each other.
 Vite, React 19, TypeScript, Tailwind CSS 4 and React Router, hosted on Vercel.
