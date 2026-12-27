@@ -28,9 +28,22 @@ export default function ToolPage() {
   const Icon = tool.icon
   const wide = tool.widget.kind === 'sprite-sheet-maker' || tool.widget.kind === 'model-to-sprite'
 
+  const chips = (
+    <>
+      {tool.badge && <span className={`chip tone accent-${cat.accent}`}>{tool.badge === 'AI' ? 'AI cut-out' : tool.badge}</span>}
+      <span className="chip">Free, no sign-up</span>
+      <span className="chip">
+        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+        Nothing you add is uploaded
+      </span>
+      <FavouriteButton slug={tool.slug} name={tool.name} withLabel className="ml-1" />
+      {wide && <a href="#how-to" className="btn btn-ghost btn-sm">How it works</a>}
+    </>
+  )
+
   return (
     <>
-      <section className="page pb-8 pt-10 sm:pt-14">
+      <section className="page pb-6 pt-6 sm:pb-8 sm:pt-14">
         <Breadcrumbs items={[['Home', '/'], ['Tools', '/tools'], [cat.name, `/tools/category/${cat.slug}`], [tool.name, `/tools/${tool.slug}`]]} />
         <div className={`mt-6 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8 accent-${cat.accent}`}>
           <span className="relative hidden h-28 w-28 flex-none items-center justify-center text-[var(--accent-on)] sm:flex">
@@ -42,21 +55,14 @@ export default function ToolPage() {
             <p className="lead measure mt-4">{tool.description}</p>
           </div>
         </div>
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          {tool.badge && <span className={`chip tone accent-${cat.accent}`}>{tool.badge === 'AI' ? 'AI cut-out' : tool.badge}</span>}
-          <span className="chip">Free, no sign-up</span>
-          <span className="chip">
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            Nothing you add is uploaded
-          </span>
-          <FavouriteButton slug={tool.slug} name={tool.name} withLabel className="ml-1" />
-          {wide && <a href="#how-to" className="btn btn-ghost btn-sm">How it works</a>}
-        </div>
+        <div className="mt-6 hidden flex-wrap items-center gap-2 sm:flex">{chips}</div>
       </section>
 
       <section aria-label={tool.name} className={wide ? `mx-auto w-full ${tool.widget.kind === 'model-to-sprite' ? 'max-w-[92rem]' : 'max-w-[100rem]'} px-2 pb-3 sm:px-4 sm:pb-4` : 'page pb-8'}>
         <ToolWidget tool={tool} />
       </section>
+
+      <div className="page flex flex-wrap items-center gap-2 pb-4 sm:hidden">{chips}</div>
 
       <div className="page">
         <section id="how-to" aria-labelledby="how-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">

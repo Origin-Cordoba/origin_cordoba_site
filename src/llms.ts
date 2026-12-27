@@ -13,7 +13,7 @@ export function llmsTxt(origin: string) {
     '',
     `> ${tools.length} free tools for game makers that run in the browser: turn a GIF, video or 3D model into a sprite sheet, cut sprite sheets into frames, scale pixel art without blur, make app icons for Android and iOS, and convert, compress and resize images. Files are processed on the visitor's own device and never uploaded. No sign-up, no watermark.`,
     '',
-    `Every tool page has the tool itself, step-by-step instructions and answers to common questions. The five game asset tools also have a written guide, including how to use the results in Godot, Unity, GameMaker and Phaser. ${SITE_NAME} is made by ${SISTER.name}, an indie game studio (${SISTER.url}).`,
+    `Every tool page has the tool itself, step-by-step instructions and answers to common questions. They also have a written guide; the sprite sheet guides include how to use the results in Godot, Unity, GameMaker and Phaser. ${SITE_NAME} is made by ${SISTER.name}, an indie game studio (${SISTER.url}).`,
   ]
   for (const c of categories) {
     const list = tools.filter((t) => t.category === c.slug)

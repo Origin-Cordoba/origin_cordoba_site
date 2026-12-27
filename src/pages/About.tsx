@@ -55,7 +55,7 @@ export default function About() {
       </section>
 
       <section className="page pt-16 sm:pt-24" aria-labelledby="sister-heading">
-        <a href={SISTER.url} className="tone hover-card group flex flex-col gap-8 rounded-[40px] p-8 sm:flex-row sm:items-center sm:p-12 accent-teal">
+        <a href={SISTER.url} target="_blank" rel="noopener" className="tone hover-card group flex flex-col gap-8 rounded-[40px] p-8 sm:flex-row sm:items-center sm:p-12 accent-teal">
           <span className="flex h-16 w-16 flex-none items-center justify-center rounded-[50%] bg-ink text-bone transition-[border-radius,transform] duration-500 ease-[var(--ease-shape)] group-hover:rotate-[-10deg] group-hover:rounded-[20px]">
             <Gamepad2 className="h-7 w-7" aria-hidden="true" />
           </span>

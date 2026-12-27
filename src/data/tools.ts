@@ -50,8 +50,8 @@ export type Tool = {
   gives: string
   /** Meta description and page intro (about 150 characters). */
   description: string
-  /** Page title for search results, when the plain "<name>, free online tool" undersells it.
-      The site name is added after it. Keep the part before the site name under about 60 characters. */
+  /** Page title for search results, used as written (no site name added while the brand is new).
+      Keep it under about 60 characters. */
   seoTitle?: string
   category: string
   icon: LucideIcon
@@ -59,6 +59,8 @@ export type Tool = {
   keywords: string[]
   /** Date added, for "Newest" sorting. */
   added: string
+  /** Date the page text last changed in a real way; used for the sitemap. */
+  updated?: string
   /** Lower comes first in "Featured". Leave out for the rest. */
   featured?: number
   badge?: 'New' | 'AI'
@@ -78,6 +80,94 @@ const SLUG: Record<ImageFormat, string> = { png: 'png', jpeg: 'jpg', webp: 'webp
 const privacyFaq: Faq = {
   q: 'Are my files uploaded?',
   a: 'No. Everything happens in your browser, on your own device. Your files never reach our server, and nothing is kept after you close the page.',
+}
+
+const PAIR_PAGES: Record<string, { seoTitle: string; guide: Guide; faqs: Faq[] }> = {
+  'png-jpeg': {
+    seoTitle: "PNG to JPG Converter: Free Batch Conversion, No Upload",
+    guide: {
+      title: "When to turn a PNG into a JPG",
+      intro: "JPG is the safe choice for photos that have to open anywhere or fit under an upload limit. It is a poor choice for logos, text and pixel art, because it softens hard edges.",
+      sections: [
+        { h: "What it saved in our test", p: ["In Chrome at the default 90 percent quality, three photo PNGs of 221 to 451 KB became JPGs of 34 to 70 KB, roughly 85 percent smaller. A flat-colour app screenshot went from 136 KB to 84 KB, a much smaller saving. Your numbers depend on the picture and the browser."] },
+        { h: "Transparency", p: ["JPG cannot store transparent pixels. Before converting a logo or sprite, set the Background colour to match the page or slide it will sit on. It starts as white."] },
+      ],
+    },
+    faqs: [
+      { q: "Why does my logo have a white box around it?", a: "The PNG had a transparent background and JPG cannot keep it. Pick a matching background colour, or keep the file as PNG or WebP." },
+    ],
+  },
+  'jpeg-png': {
+    seoTitle: "JPG to PNG Converter: Free Batch Conversion Online",
+    guide: {
+      title: "What converting JPG to PNG does and does not do",
+      intro: "Converting to PNG stops further quality loss when you edit and save again. It does not bring back detail the JPG already lost, and it does not remove the background.",
+      sections: [
+        { h: "Expect a bigger file", p: ["In Chrome, three JPG photos of 38 to 78 KB became PNGs of 256 to 525 KB, about six to seven times larger. PNG records every pixel exactly, including the JPG artefacts."] },
+        { h: "Good reasons to do it", p: ["A program or print service that only accepts PNG, or a picture you will edit and re-save several times. If you only want to share a photo, leave it as JPG."] },
+      ],
+    },
+    faqs: [
+      { q: "Will the background become transparent?", a: "No. The picture looks the same as before. Removing a background is a separate editing step." },
+    ],
+  },
+  'png-webp': {
+    seoTitle: "PNG to WebP Converter: Smaller Files With Transparency",
+    guide: {
+      title: "Shrinking PNGs with WebP",
+      intro: "WebP is usually the biggest saving you can get on a website without resizing anything, and it keeps transparency.",
+      sections: [
+        { h: "What it saved in our test", p: ["In Chrome at 90 percent quality, photo PNGs of 221 to 451 KB became 29 to 62 KB, about 86 to 88 percent smaller. A screenshot went from 136 KB to 43 KB and a sprite sheet from 203 KB to 58 KB."] },
+        { h: "Pixel art and sharp edges", p: ["Below 100 percent, WebP changes some pixels. In Chrome, 100 percent saves a lossless WebP with identical pixels on our opaque test images, but the saving is small: photos shrank 14 to 24 percent, while the screenshot and sprite sheet came out slightly larger than the PNG."] },
+      ],
+    },
+    faqs: [
+      { q: "Which quality should I use?", a: "Start at 90 for photos and screenshots and look closely at text and edges. Use 100, or keep PNG, when every pixel matters." },
+      { q: "Why does it say my browser cannot save WebP?", a: "Some browsers, Safari among them, may not be able to write WebP files. Try Chrome, Edge or Firefox." },
+    ],
+  },
+  'webp-png': {
+    seoTitle: "WebP to PNG Converter: Keep Transparency, No Upload",
+    guide: {
+      title: "Making a WebP open everywhere",
+      intro: "Many images saved from websites are WebP, and some editors, game engines and upload forms still refuse them. PNG is accepted almost everywhere and keeps transparency.",
+      sections: [
+        { h: "Expect a bigger file", p: ["In Chrome, WebP files of 29 to 62 KB became PNGs of 244 to 500 KB. That is normal: PNG stores the pixels without further loss, but it cannot restore detail the WebP had already thrown away."] },
+        { h: "Animated WebP", p: ["Only the first frame is converted. To work with all the frames of an animation, export it as a GIF or video and use the Sprite Sheet Maker."] },
+      ],
+    },
+    faqs: [
+      { q: "Does the PNG keep a transparent background?", a: "Yes. Transparent areas in the WebP stay transparent in the PNG." },
+    ],
+  },
+  'jpeg-webp': {
+    seoTitle: "JPG to WebP Converter: Smaller Images for Your Website",
+    guide: {
+      title: "Choosing a quality for JPG to WebP",
+      intro: "Both formats throw away some detail, so convert from the best JPG you have, not one that has already been compressed several times.",
+      sections: [
+        { h: "What it saved in our test", p: ["In Chrome, photos of 38 to 78 KB shrank by 22 to 30 percent at 90 percent quality, and by about 60 to 65 percent at 75 percent. Compare faces, text and smooth skies before you replace the originals."] },
+        { h: "Location data", p: ["A converted file is written fresh, so camera details and GPS location stored in the JPG are not copied into the WebP."] },
+      ],
+    },
+    faqs: [
+      { q: "Should I delete the JPG afterwards?", a: "Keep it. It is your better source if you need another size or format later." },
+    ],
+  },
+  'webp-jpeg': {
+    seoTitle: "WebP to JPG Converter: Open WebP Images Anywhere",
+    guide: {
+      title: "When you need a JPG instead",
+      intro: "Use this when a form, printer or older program rejects a WebP photo. The goal is compatibility, not a smaller file.",
+      sections: [
+        { h: "The JPG may be larger", p: ["In Chrome at 90 percent quality, WebP files of 29 to 62 KB became JPGs of 34 to 90 KB. Flat graphics grew the most: a screenshot nearly doubled, from 43 KB to 83 KB."] },
+        { h: "Transparency and animation", p: ["Transparent areas are filled with the Background colour you choose. An animated WebP gives only its first frame."] },
+      ],
+    },
+    faqs: [
+      { q: "How do I keep the transparent background?", a: "Use WebP to PNG instead. JPG has no transparency." },
+    ],
+  },
 }
 
 /** A converter page for one format pair, like "PNG to JPG". */
@@ -102,6 +192,9 @@ function pair(from: ImageFormat, to: ImageFormat, added: string, featured?: numb
   }
   return {
     slug: `${SLUG[from]}-to-${SLUG[to]}`,
+    seoTitle: PAIR_PAGES[`${from}-${to}`].seoTitle,
+    guide: PAIR_PAGES[`${from}-${to}`].guide,
+    updated: '2026-12-27',
     name: `${a} to ${b}`,
     short: `Convert ${a} images to ${b}, many at once.`,
     peek: notes[`${from}-${to}`],
@@ -122,7 +215,7 @@ function pair(from: ImageFormat, to: ImageFormat, added: string, featured?: numb
     faqs: [
       { q: `Will converting ${a} to ${b} change how my image looks?`, a: notes[`${from}-${to}`] },
       privacyFaq,
-      { q: 'How many files can I convert?', a: 'As many as your device can handle. Each file is converted one after the other, so large batches just take a little longer.' },
+      ...PAIR_PAGES[`${from}-${to}`].faqs,
     ],
   }
 }
@@ -136,7 +229,8 @@ export const tools: Tool[] = [
     peek: 'Finds the loop, removes the background and lays every frame out on one grid.',
     takes: 'GIF, MP4, WebM, MOV, animated WebP or PNG',
     gives: 'A PNG sheet, plus files for Godot, Unity and Phaser',
-    seoTitle: 'Sprite Sheet Maker: make a sprite sheet from a GIF or video',
+    seoTitle: "Sprite Sheet Maker: GIF and Video to Sprite Sheet Online",
+    updated: '2026-12-27',
     description:
       'Free sprite sheet maker: turn a GIF or video into a sprite sheet for Godot, Unity, Phaser and more. Finds the loop and removes the background, in your browser.',
     category: 'game-assets',
@@ -222,6 +316,7 @@ export const tools: Tool[] = [
   },
   {
     slug: 'model-to-sprite-sheet',
+    updated: '2026-12-27',
     name: '3D Model to Sprite Sheet',
     short: 'Record a 3D model’s animation as a sprite sheet, from up to 8 directions.',
     peek: 'Frame the model in a live 3D view, pick an animation and record one clean loop, with an optional lighting map.',
@@ -321,7 +416,8 @@ export const tools: Tool[] = [
     peek: 'Set the columns and rows, check the order in a live preview, then save every frame.',
     takes: 'A sprite sheet image',
     gives: 'Numbered PNG frames in a .zip',
-    seoTitle: 'Sprite Sheet Cutter: split a sprite sheet into frames',
+    seoTitle: "Sprite Sheet Cutter: Split a Sprite Sheet Into Frames",
+    updated: '2026-12-27',
     description:
       'Cut a sprite sheet into individual PNG frames online. Set the grid, preview the animation and download every frame in a .zip. Free, in your browser.',
     category: 'game-assets',
@@ -387,7 +483,8 @@ export const tools: Tool[] = [
     peek: 'Shrinks your image to a pixel grid, picks a palette and can cut out the background, ready for a game.',
     takes: 'PNG, JPG, WebP or GIF',
     gives: 'Pixel art PNG at true size and enlarged, plus the palette',
-    seoTitle: 'Image to Pixel Art Converter: turn any photo into pixel art',
+    seoTitle: "Image to Pixel Art Converter: Turn Photos Into Pixel Art",
+    updated: '2026-12-27',
     description:
       'Free image to pixel art converter. Turn a photo, render or drawing into pixel art with a real palette, dithering, background removal and an outline. In your browser.',
     category: 'game-assets',
@@ -466,7 +563,8 @@ export const tools: Tool[] = [
     peek: 'Copies each pixel into a solid block, so edges stay crisp at any size.',
     takes: 'PNG, GIF or any image',
     gives: 'A PNG at 2x to 10x',
-    seoTitle: 'Pixel Art Scaler and Upscaler: resize pixel art without blur',
+    seoTitle: "Pixel Art Scaler: Upscale Pixel Art Without Blur",
+    updated: '2026-12-27',
     description:
       'Upscale pixel art without blur. Scale sprites 2x to 10x with nearest-neighbour resizing and download a crisp PNG. Free, in your browser.',
     category: 'game-assets',
@@ -531,7 +629,8 @@ export const tools: Tool[] = [
     peek: 'Mipmap folders, an Xcode AppIcon set and favicons, all from one square image.',
     takes: 'A square image, 1024 px or more',
     gives: 'Every icon size in a .zip',
-    seoTitle: 'App Icon Generator online: every Android, iOS and web size',
+    seoTitle: "App Icon Generator: Every Android, iOS and Web Size",
+    updated: '2026-12-27',
     description:
       'Generate app icons for Android, iOS and the web from one image. Get mipmap folders, an Xcode AppIcon set and favicons in a .zip. Free, in your browser.',
     category: 'game-assets',
@@ -624,12 +723,24 @@ export const tools: Tool[] = [
     added: '2026-11-21',
     featured: 7,
     widget: { kind: 'image-batch', mode: 'convert' },
+    seoTitle: "Image Converter: PNG, JPG and WebP, Free With No Upload",
+    updated: '2026-12-27',
+    guide: {
+      title: "Which format to convert to",
+      intro: "Pick by what the picture is and where it is going, not by which format sounds newest.",
+      sections: [
+        { h: "A quick rule", p: ["Photos that must open anywhere: JPG. Images for your own website: WebP. Logos, screenshots with small text, and pixel art you will keep editing: PNG."] },
+        { h: "What happens to your file", p: ["Each image is redrawn and saved as a new file in your browser. Camera details and GPS location are not carried over, and a GIF or animation gives only its first frame."] },
+        { h: "Lossless WebP", p: ["In Chrome, setting WebP quality to 100 keeps the pixels of an opaque image exactly. Lower settings give much smaller files but change some pixels."] },
+      ],
+    },
     steps: [
       'Drop your images on the box, or press "Choose images".',
       'Pick the format you want: PNG, JPG or WebP.',
       'Download each file, or all of them in one .zip.',
     ],
     faqs: [
+      { q: "Why is my converted file bigger?", a: "PNG is usually larger than JPG or WebP for photos, because it does not discard detail. Choose WebP or JPG if size matters." },
       { q: 'Which format should I pick?', a: 'PNG for graphics, sprites and anything with transparency. JPG for photos that need to open everywhere. WebP for the web: smaller files, with transparency.' },
       { q: 'Can I convert GIFs?', a: 'You can open a GIF, but only its first frame is converted. To turn an animated GIF into frames, use the Sprite Sheet Maker.' },
       privacyFaq,
@@ -650,12 +761,25 @@ export const tools: Tool[] = [
     added: '2026-11-21',
     featured: 2,
     widget: { kind: 'image-batch', mode: 'compress' },
+    seoTitle: "Image Compressor: Reduce Image File Size Online Free",
+    updated: '2026-12-27',
+    guide: {
+      title: "Getting a smaller file without it looking worse",
+      intro: "Leave Save as on Best, start at 75 percent, and check the parts people look at: faces, text and edges.",
+      sections: [
+        { h: "What it saved in our test", p: ["In Chrome at 75 percent: JPG photos of 38 to 78 KB came out 45 to 47 percent smaller. PNG screenshots and sprite sheets, saved as WebP, came out 78 to 82 percent smaller, and PNG photos more than 90 percent smaller."] },
+        { h: "Why Keep format does little for PNG", p: ["A browser cannot optimise a PNG much. All five of our test PNGs came out larger when saved as PNG again, so the tool kept the originals. Use WebP, or resize the image, when you need a smaller file."] },
+        { h: "Still too big?", p: ["Resize first. A picture shown 800 pixels wide does not need to be 4000 pixels wide."] },
+      ],
+    },
     steps: [
       'Drop your images on the box, or press "Choose images".',
       'Move the quality slider. Lower quality means smaller files; around 75 percent is usually hard to tell apart.',
       'Check the size saved for each file, then download them one by one or in a .zip.',
     ],
     faqs: [
+      { q: "How do I get an image under an upload limit such as 100 KB?", a: "Lower the quality until the size shown is under the limit. If it starts to look poor, make the picture smaller with the Image Resizer and compress it again." },
+      { q: "Does compressing remove location data?", a: "Files that are re-saved lose their camera and GPS details. A file marked kept original is unchanged and still has them." },
       { q: 'How is a PNG compressed?', a: 'PNG has no quality setting, so PNG files are saved as WebP, which keeps transparency and is usually far smaller. Choose "Keep format" if you need PNG files back.' },
       { q: 'What if a file gets bigger?', a: 'Sometimes an image is already well compressed. When the result would be larger, the tool keeps your original file and says so.' },
       privacyFaq,
@@ -676,12 +800,25 @@ export const tools: Tool[] = [
     added: '2026-11-21',
     featured: 5,
     widget: { kind: 'image-batch', mode: 'resize' },
+    seoTitle: "Image Resizer: Resize Images by Pixels or Percent Online",
+    updated: '2026-12-27',
+    guide: {
+      title: "Choosing the right size",
+      intro: "Resize to the largest size the picture will really be shown at. Extra pixels only make the file heavier.",
+      sections: [
+        { h: "Width, height or both", p: ["Enter one side and the other follows. Enter both with Keep the shape ticked and the picture fits inside that box without stretching or cropping. Untick it to force the exact size."] },
+        { h: "What it saved in our test", p: ["Halving the width and height of three JPG photos cut their files by about 70 percent in Chrome, from 38 to 78 KB down to 11 to 22 KB. JPG and WebP files are saved at 90 percent quality."] },
+        { h: "Batches", p: ["One setting applies to every file. For a set of mixed portrait and landscape pictures, enter the same number for width and height to limit the longest side."] },
+      ],
+    },
     steps: [
       'Drop your images on the box, or press "Choose images".',
       'Set the new width or height in pixels, or a percentage. The other side follows to keep the shape.',
       'Download each file, or all of them in one .zip.',
     ],
     faqs: [
+      { q: "How do I resize without cropping?", a: "Keep the shape ticked. The tool never cuts off part of the picture." },
+      { q: "Can I make a small image bigger?", a: "Yes, but it will look softer because no new detail is added." },
       { q: 'Will my image lose quality?', a: 'Making an image smaller keeps it sharp. Making it larger cannot add detail, so it looks softer. For pixel art, use the Pixel Art Scaler instead.' },
       { q: 'Which format do I get back?', a: 'The same as you put in: PNG stays PNG, JPG stays JPG, WebP stays WebP.' },
       privacyFaq,
@@ -703,6 +840,17 @@ export const tools: Tool[] = [
     featured: 5.5,
     badge: 'New',
     widget: { kind: 'palette' },
+    seoTitle: "Color Palette Extractor: Get HEX Codes From an Image",
+    updated: '2026-12-27',
+    guide: {
+      title: "Getting a useful palette",
+      intro: "The number of colours changes the result a lot. Start with 8, then lower it for a simple theme or raise it to catch small accents.",
+      sections: [
+        { h: "Small accents", p: ["Colours are ranked by how much of the picture they cover, so a tiny bright detail can be merged into a larger group. Crop to that area, or raise the count."] },
+        { h: "Photos and pixel art", p: ["Each swatch is an average of similar pixels, so it may not match any single pixel. Large pictures are analysed from a copy up to 160 pixels across. Pixel art no bigger than that is not resized, so with enough swatches you get its exact colours."] },
+        { h: "The same every time", p: ["The same image with the same count gives the same palette, so you can come back and export it again."] },
+      ],
+    },
     steps: [
       'Open an image: concept art, a screenshot, a photo.',
       'Choose how many colours you want. The palette updates straight away.',
@@ -715,6 +863,8 @@ export const tools: Tool[] = [
       ['PNG', 'A strip of swatches.'],
     ],
     faqs: [
+      { q: "How do I use the palette in Aseprite?", a: "Download the .gpl file, then load it from the palette menu in Aseprite." },
+      { q: "Can I get the colour of one exact pixel?", a: "This tool finds the main colours. For a single pixel, use the eyedropper in your image editor." },
       { q: 'How are the colours chosen?', a: 'The tool groups similar pixels together (k-means clustering) and shows the average colour of each group, ordered by how much of the image it covers.' },
       { q: 'Are transparent pixels counted?', a: 'No. Transparent and nearly transparent pixels are ignored, so sprites on a transparent background work well.' },
       privacyFaq,
@@ -728,19 +878,32 @@ export const tools: Tool[] = [
     takes: 'HEX, RGB or HSL',
     gives: 'CSS, Unity and Godot values',
     description:
-      'Convert colour codes between HEX, RGB, HSL and HSV, and get ready-to-paste Unity and Godot colour values. Free online colour converter.',
+      'Convert HEX to RGB, HSL and HSV and copy ready-to-paste Unity and Godot colour values. Free online colour code converter.',
     category: 'colour',
     icon: SwatchBook,
     keywords: ['color converter', 'hex to rgb', 'rgb to hex', 'hsl', 'hsv', 'unity color', 'godot color', 'color picker'],
     added: '2026-11-21',
     featured: 9.5,
     widget: { kind: 'colour-converter' },
+    seoTitle: "HEX to RGB Converter: HSL, Unity and Godot Color Codes",
+    updated: '2026-12-27',
+    guide: {
+      title: "Moving a colour between tools",
+      intro: "Design tools usually give HEX, CSS often uses RGB or HSL, and game engines use numbers from 0 to 1. Type the value you have and copy the one you need.",
+      sections: [
+        { h: "Unity", p: ["new Color takes values from 0 to 1, so #c2622d becomes new Color(0.761f, 0.384f, 0.176f). Passing 194 straight into new Color is a common mistake. Use new Color32(194, 98, 45, 255) if you prefer 0 to 255."] },
+        { h: "Rounding", p: ["HSL and HSV are shown as whole numbers. Converting them back can shift a channel slightly, so keep the HEX value as your master copy."] },
+        { h: "Readable text", p: ["The contrast boxes test your colour as text on white and on black. 4.5 to 1 passes the WCAG AA level for normal text, and 3 to 1 is enough only for large text."] },
+      ],
+    },
     steps: [
       'Type a colour in any format (#c2622d, rgb(194 98 45), hsl(21 62% 47%)), or use the picker.',
       'Every other format updates as you type.',
       'Press Copy next to the one you need.',
     ],
     faqs: [
+      { q: "How do I write a half-transparent colour?", a: "Add two digits to the HEX code, such as #c2622d80, or write rgb(194 98 45 / 50%)." },
+      { q: "Can I paste HEX without the #?", a: "Yes. Three, four, six or eight hex digits are accepted on their own." },
       { q: 'What do the Unity and Godot values mean?', a: 'Both engines store colours as numbers from 0 to 1. The tool writes them as code you can paste: new Color(r, g, b) for Unity and Color(r, g, b) for Godot.' },
       { q: 'Does it support transparency?', a: 'Yes. Add an alpha value, for example #c2622d80 or rgb(194 98 45 / 50%), and every format includes it.' },
     ],

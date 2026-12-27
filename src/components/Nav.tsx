@@ -14,7 +14,7 @@ const links = [
 /** The sister site's games, as a link that leaves this site. */
 function GamesLink({ className }: { className: string }) {
   return (
-    <a href={SISTER.url} className={className} title={`Games by ${SISTER.name}, our sister site`}>
+    <a href={SISTER.url} target="_blank" rel="noopener" className={className} title={`Games by ${SISTER.name}, our sister site`}>
       Games
       <ArrowUpRight className="h-4 w-4 opacity-70" aria-hidden="true" />
     </a>

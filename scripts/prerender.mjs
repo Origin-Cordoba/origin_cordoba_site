@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 const root = process.cwd()
 const dist = path.join(root, 'dist')
 const ssrDir = path.join(root, 'dist-ssr')
-const { render, allPaths, metaFor, headTags, llmsTxt } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
+const { render, allPaths, metaFor, headTags, llmsTxt, lastModified } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
 
 const origin = (
   process.env.SITE_URL ||
@@ -50,10 +50,14 @@ for (const url of paths) {
 }
 fs.writeFileSync(path.join(dist, '404.html'), page('/404'))
 
-const today = new Date().toISOString().slice(0, 10)
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${paths.map((p) => `  <url><loc>${origin}${p === '/' ? '/' : p}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
+${paths
+  .map((p) => {
+    const date = lastModified(p)
+    return `  <url><loc>${origin}${p}</loc>${date ? `<lastmod>${date}</lastmod>` : ''}</url>`
+  })
+  .join('\n')}
 </urlset>
 `
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), sitemap)

@@ -26,7 +26,7 @@ export default function BottomNav() {
         <span className="bottom-pill"><Package className="h-5 w-5" aria-hidden="true" /></span>
         Packs
       </NavLink>
-      <a href={SISTER.url} className={item} aria-label={`Games on ${SISTER.name}, our sister site`}>
+      <a href={SISTER.url} target="_blank" rel="noopener" className={item} aria-label={`Games on ${SISTER.name}, our sister site`}>
         <span className="bottom-pill"><Gamepad2 className="h-5 w-5" aria-hidden="true" /></span>
         Games
       </a>

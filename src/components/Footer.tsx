@@ -62,10 +62,10 @@ export default function Footer() {
             <h2 id="f-sister" className="text-sm font-semibold">Sister site: {SISTER.name}</h2>
             <ul className={col}>
               {games.map((g) => (
-                <li key={g.slug}><a href={sister(`/games/${g.slug}`)} className={a}>{g.title}</a></li>
+                <li key={g.slug}><a href={sister(`/games/${g.slug}`)} target="_blank" rel="noopener" className={a}>{g.title}</a></li>
               ))}
               <li>
-                <a href={SISTER.url} className={`${a} inline-flex items-center gap-1`}>
+                <a href={SISTER.url} target="_blank" rel="noopener" className={`${a} inline-flex items-center gap-1`}>
                   All games
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>

@@ -5,6 +5,8 @@ import { EMAIL, SISTER, SITE_NAME } from './site'
 
 export { EMAIL, SITE_NAME }
 export const DEFAULT_IMAGE = '/og-image.jpg'
+// spellings people type, so search engines read them as the same brand
+const ALT_NAMES = ['OriginCordoba', 'Origin Cordoba']
 
 export type Meta = {
   title: string
@@ -40,6 +42,7 @@ export function metaFor(path: string, origin: string): Meta {
     '@type': 'Organization',
     '@id': url('/#organization'),
     name: SITE_NAME,
+    alternateName: ALT_NAMES,
     url: url('/'),
     logo: url('/apple-touch-icon.png'),
     email: EMAIL,
@@ -63,7 +66,7 @@ export function metaFor(path: string, origin: string): Meta {
 
   if (p === '/') {
     return {
-      title: `${SITE_NAME}: free sprite sheet and game dev tools`,
+      title: full('Free Sprite Sheet and Game Dev Tools'),
       description: `${tools.length} free tools for game makers that run in your browser: sprite sheets, 3D model to sprites, app icons, image conversion and colour palettes. No uploads.`,
       path: p,
       jsonLd: [
@@ -72,6 +75,7 @@ export function metaFor(path: string, origin: string): Meta {
           '@context': 'https://schema.org',
           '@type': 'WebSite',
           name: SITE_NAME,
+          alternateName: ALT_NAMES,
           url: url('/'),
           publisher: { '@id': url('/#organization') },
           potentialAction: {
@@ -86,7 +90,7 @@ export function metaFor(path: string, origin: string): Meta {
 
   if (p === '/tools') {
     return {
-      title: full('Free online tools for images and game assets'),
+      title: 'Free Online Image and Game Asset Tools',
       description: `${tools.length} free tools that run in your browser: sprite sheets, image conversion and compression, app icons and colour palettes. No uploads, no sign-up.`,
       path: p,
       jsonLd: [
@@ -101,7 +105,7 @@ export function metaFor(path: string, origin: string): Meta {
     if (c) {
       const list = toolsIn(c.slug)
       return {
-        title: full(`${c.name}: free online tools`),
+        title: c.seoTitle,
         description: c.description,
         path: p,
         jsonLd: [
@@ -141,13 +145,13 @@ export function metaFor(path: string, origin: string): Meta {
         })
       }
       // share image made by scripts/og.mjs
-      return { title: full(t.seoTitle ?? `${toolTitle(t)}, free online tool`), description: t.description, path: p, image: `/og/${t.slug}.jpg`, jsonLd: ld }
+      return { title: t.seoTitle ?? `${toolTitle(t)}, Free Online Tool`, description: t.description, path: p, image: `/og/${t.slug}.jpg`, jsonLd: ld }
     }
   }
 
   if (p === '/packs') {
     return {
-      title: full('Asset packs for Unity'),
+      title: 'Unity Asset Packs: Models, Effects and Scripts',
       description: `Ready-made game assets for Unity from the people behind ${SITE_NAME}: models, effects, sound and scripts that work the moment you drop them in.`,
       path: p,
       jsonLd: [
@@ -171,7 +175,7 @@ export function metaFor(path: string, origin: string): Meta {
     const pk = packBySlug(parts[1])
     if (pk) {
       return {
-        title: full(`${pk.name}: low-poly fantasy tank asset pack for Unity`),
+        title: `${pk.name}: Low-Poly Tank Asset Pack for Unity`,
         description: pk.description,
         path: p,
         image: `/og/${pk.slug}.jpg`,
@@ -242,6 +246,12 @@ export function metaFor(path: string, origin: string): Meta {
     path: p,
     noindex: true,
   }
+}
+
+/** When a page's text last changed, if known. A wrong date is worse than none. */
+export function lastModified(path: string) {
+  const [section, slug, extra] = path.split('/').filter(Boolean)
+  return section === 'tools' && slug && !extra ? toolBySlug(slug)?.updated : undefined
 }
 
 /** The tags that go in <head> for a page. Used by the prerender step. */

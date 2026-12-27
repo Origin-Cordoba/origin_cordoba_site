@@ -7,6 +7,8 @@ export type Accent = 'rust' | 'teal' | 'gold' | 'plum'
 export type Category = {
   slug: string
   name: string
+  /** Page title for search results. */
+  seoTitle: string
   /** One line for cards and the catalog. */
   short: string
   /** Longer text for the category page and its meta description. */
@@ -19,6 +21,7 @@ export type Category = {
 export const categories: Category[] = [
   {
     slug: 'game-assets',
+    seoTitle: 'Game Asset Tools: Sprite Sheets, Pixel Art and App Icons',
     name: 'Game assets',
     short: 'Sprite sheets, pixel art and app icons for your game.',
     description:
@@ -28,6 +31,7 @@ export const categories: Category[] = [
   },
   {
     slug: 'image-converters',
+    seoTitle: 'Free Image Converters for PNG, JPG and WebP',
     name: 'Image converters',
     short: 'Convert between PNG, JPG and WebP.',
     description:
@@ -37,6 +41,7 @@ export const categories: Category[] = [
   },
   {
     slug: 'image-tools',
+    seoTitle: 'Free Image Compressor and Resizer Tools Online',
     name: 'Image tools',
     short: 'Compress and resize images in batches.',
     description:
@@ -46,6 +51,7 @@ export const categories: Category[] = [
   },
   {
     slug: 'colour',
+    seoTitle: 'Color Tools: Palette Extractor and Code Converter',
     name: 'Colour',
     short: 'Palettes and colour codes for art and code.',
     description:

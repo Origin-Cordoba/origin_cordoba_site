@@ -75,7 +75,7 @@ export default function GameShowcase({ game, as: H = 'h3' }: { game: Game; as?: 
           <span className="text-xs font-medium text-bone">{[game.genre, game.engine].filter(Boolean).join(', ')}</span>
         </div>
         <H className="mt-4 text-[2.5rem] font-semibold leading-none tracking-tight">
-          <a href={sister(`/games/${game.slug}`)} className="hover:underline">{game.title}</a>
+          <a href={sister(`/games/${game.slug}`)} target="_blank" rel="noopener" className="hover:underline">{game.title}</a>
         </H>
         <p className="mt-3 text-[1.05rem] leading-relaxed text-bone">{game.blurb}</p>
 
@@ -106,7 +106,7 @@ export default function GameShowcase({ game, as: H = 'h3' }: { game: Game; as?: 
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
           )}
-          <a href={sister(`/games/${game.slug}`)} className="btn tone accent-rust">
+          <a href={sister(`/games/${game.slug}`)} target="_blank" rel="noopener" className="btn tone accent-rust">
             About the game on {SISTER.name}
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </a>

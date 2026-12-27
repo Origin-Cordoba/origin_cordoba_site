@@ -174,7 +174,7 @@ export default function Home() {
       {/* the sister site, as a featured card */}
       <section className="page section" aria-labelledby="sister-heading">
         <h2 id="sister-heading" className="label-lg px-2 pb-3">From our sister site</h2>
-        <a href={SISTER.url} className="feature-card hover-card group block">
+        <a href={SISTER.url} target="_blank" rel="noopener" className="feature-card hover-card group block">
           <span className="relative block overflow-hidden">
             <img
               src={fish.cardImage}

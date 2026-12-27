@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router'
 import App from './App'
-import { allPaths, headTags, metaFor } from './seo'
+import { allPaths, headTags, lastModified, metaFor } from './seo'
 import { llmsTxt } from './llms'
 
 /** Render one address to HTML, for the build-time prerender (scripts/prerender.mjs). */
@@ -16,4 +16,4 @@ export function render(url: string) {
   )
 }
 
-export { allPaths, headTags, metaFor, llmsTxt }
+export { allPaths, headTags, metaFor, lastModified, llmsTxt }
