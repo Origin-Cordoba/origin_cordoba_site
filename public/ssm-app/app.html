@@ -225,6 +225,12 @@
         <div class="group">
           <h3>Loop and timing</h3>
           <label class="check"><input type="checkbox" id="loopDetect" checked> Find the loop automatically</label>
+          <p class="label" id="rangeLabel">Frames to use</p>
+          <div class="row two" role="group" aria-labelledby="rangeLabel">
+            <div><input type="number" id="rangeFirst" min="1" placeholder="First" aria-label="First frame to use" inputmode="numeric"></div>
+            <div><input type="number" id="rangeLast" min="1" placeholder="Last" aria-label="Last frame to use" inputmode="numeric"></div>
+          </div>
+          <p class="hint">Leave empty to use the whole clip. To pick one loop by hand, find where it starts and ends with the Frame slider, enter those frames and turn off Find the loop automatically.</p>
           <label class="label" for="holds">Repeated frames</label>
           <select id="holds">
             <option value="auto">Merge automatically</option>
@@ -365,8 +371,8 @@
               <button type="button" data-shape="lasso" aria-pressed="false" title="Draw around the part you want">Lasso</button>
             </div>
             <span class="sel-actions" id="selActions" role="group" aria-label="With the selection">
-              <button type="button" class="ghost small" id="selKeep" title="Clear everything outside the selection" disabled>Keep only this</button>
-              <button type="button" class="ghost small" id="selErase" title="Clear the selection (Delete)" disabled>Erase this</button>
+              <button type="button" class="ghost small" id="selKeep" title="Clear everything outside the selection" disabled>Keep only</button>
+              <button type="button" class="ghost small" id="selErase" title="Clear the selection (Delete)" disabled>Erase</button>
               <button type="button" class="ghost small" id="selRestore" title="Copy the original picture back inside the selection" disabled>Bring back</button>
               <label class="check inline" title="Do it on every frame, with the same selection"><input type="checkbox" id="selAll"> All frames</label>
             </span>
@@ -380,7 +386,7 @@
                   <li><b>One frame at a time.</b> Pick a frame in the strip under the picture. Each frame is edited on its own.</li>
                   <li><b>Eraser</b> (E) paints leftovers away. <b>Restore</b> (R) paints the original back where too much was cut.</li>
                   <li><b>Magic erase</b> (W) clears a patch of one colour with one click, and <b>Magic keep</b> (K) brings a missing patch back. Raise Similarity if too little is caught.</li>
-                  <li><b>Select</b> (S): drag a box or draw a lasso, then choose <b>Keep only this</b>, <b>Erase this</b> or <b>Bring back</b>. Tick All frames to do the same on every frame.</li>
+                  <li><b>Select</b> (S): drag a box or draw a lasso, then choose <b>Keep only</b>, <b>Erase</b> or <b>Bring back</b>. Tick All frames to do the same on every frame.</li>
                   <li><b>Zoom and move:</b> scroll to zoom where the pointer is, hold Space and drag to move, 0 fits the frame.</li>
                   <li><b>Mistakes:</b> Ctrl+Z undoes, and Reset frame goes back to the automatic result. Edits save by themselves.</li>
                   <li><b>Lining up details:</b> the layered-squares button (O) shows the previous frame faintly behind this one.</li>
@@ -437,7 +443,7 @@
         <p class="save-state" id="saveState">No edits yet.</p>
         <h3 class="dl-title">More downloads</h3>
         <ul class="dl-list">
-          <li><a class="dl" id="dlJson" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Unity</b><small>Frame data for slicing the sheet (.json)</small></span></a></li>
+          <li><a class="dl" id="dlJson" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Unity</b><small>The numbers for slicing the sheet in the Sprite Editor (.json), see the guide below</small></span></a></li>
           <li><a class="dl" id="dlGodot" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Godot 4</b><small>Ready-made animation for AnimatedSprite2D (.tres)</small></span></a></li>
           <li><a class="dl" id="dlAtlas" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Phaser and PixiJS</b><small>Texture atlas (.json)</small></span></a></li>
           <li><a class="dl" id="dlGif" href="#" download><svg class="ico"><use href="#i-down"/></svg><span><b>Animated GIF</b><small>The finished loop, to share or check</small></span></a></li>
@@ -488,7 +494,7 @@
     <li><b>Upload</b> a GIF, MP4, WebP or animated PNG of one animation, like a walk or idle loop. Plain backgrounds, line drawings on paper and still scenes (the camera does not move) all work. For cartoon or film scenes where Auto misses parts of the character, choose <b>AI</b> under Background (a one-time download of about 355 MB, then it runs on your computer).</li>
     <li><b>Check the preview.</b> Move the frame slider to see the cut-out on different frames. If something is left behind or cut away, open Advanced settings and pick a colour to remove or keep.</li>
     <li><b>Choose a look.</b> Original keeps the colours of the clip; Soft edges keep the see-through blend on hair and fur. Pixel art shrinks the colours to one small palette shared by every frame, so nothing flickers.</li>
-    <li><b>Create the sheet.</b> The loop is found, frames are picked evenly, lined up and packed into one image.</li>
+    <li><b>Create the sheet.</b> The loop is found, frames are picked evenly, lined up and packed into one image. If the wrong part of the clip is used, set the first and last frame of one loop under Advanced settings, Loop and timing.</li>
     <li><b>Touch up frames.</b> Use the eraser for leftovers and Restore to paint back anything that was cut away. Magic erase clears a patch of one colour in one click; Magic keep brings a cut-away patch of one colour back in one click. Undo works per frame.</li>
     <li><b>Download</b> the sheet with the file your engine needs: Unity, Godot 4, Phaser or PixiJS. You can also get an animated GIF of the loop, every frame separately, or everything in one ZIP.</li>
   </ol>

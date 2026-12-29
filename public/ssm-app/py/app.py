@@ -8,6 +8,7 @@ installed, otherwise by Flask's own server.
 
 Flow used by the page:
   POST /upload            store a clip once, analyse its loop      -> clip id
+  POST /analyze           the loop again with the page's loop settings
   GET  /clip/<id>/frame/N original frame N as PNG (for the preview and eyedropper)
   POST /preview           cut-out of one frame with the current settings
   POST /sheet             build the sprite sheet (+ restore layer for the editor)
@@ -77,6 +78,9 @@ BG_CHOICES = ("auto", "flood", "lineart", "motion", "grabcut", "median", "none")
 COMPARE_VARIANTS = [("flood", "flood", True), ("flood, no defringe", "flood", False),
                     ("motion", "motion", True), ("grabcut", "grabcut", True),
                     ("median (expected to fail)", "median", True)]
+# the page's comparison leaves out the moving-camera test: it is there to show a method
+# failing, and the page cannot switch to it
+PAGE_COMPARE = [v for v in COMPARE_VARIANTS if v[1] != "median"]
 COMPARE_LABELS = {"flood": "Plain background", "flood, no defringe": "Plain, halo kept",
                   "motion": "Still scene", "grabcut": "Busy background", "ai": "AI",
                   "median (expected to fail)": "Moving-camera test"}
@@ -120,11 +124,27 @@ def _prune():
     now = time.time()
     dirs = sorted((p for p in _jobs().iterdir() if p.is_dir() and _valid_id(p.name)),
                   key=lambda p: p.stat().st_mtime, reverse=True)
+    clips = 0
     for k, old in enumerate(dirs):
-        if k >= KEEP_JOBS or now - old.stat().st_mtime > JOB_TTL:
+        # uploaded clips are the big folders (the whole input file); the browser version
+        # keeps only the newest few, as it holds everything in memory
+        is_clip = config.MAX_CLIPS and any(old.glob("input.*"))
+        clips += 1 if is_clip else 0
+        if k >= KEEP_JOBS or now - old.stat().st_mtime > JOB_TTL or \
+                (is_clip and clips > config.MAX_CLIPS):
             shutil.rmtree(old, ignore_errors=True)
             with _cache_lock:
                 _clip_cache.pop(old.name, None)
+
+
+def _touch(d):
+    """Mark a folder as in use.  Clean-up removes the folders used longest ago, so the clip
+    being worked on must look recent every time it is used, or building many sheets from
+    it would delete it."""
+    try:
+        os.utime(d)
+    except OSError:
+        pass
 
 
 def _valid_id(x):
@@ -218,6 +238,20 @@ def _pixelate(frames, form, max_side):
     return out, pal
 
 
+def _range(form, n):
+    """The frames the person chose to use (1-based, inclusive), or None for all of them.
+    One end alone means from that frame on, or up to it."""
+    a, b = _num(form, "range_first", 0, int), _num(form, "range_last", 0, int)
+    if not a and not b:
+        return None
+    a, b = a or 1, b or n
+    if not (1 <= a <= n and 1 <= b <= n):
+        raise UserError(f"The first and last frame must be between 1 and {n}")
+    if b < a:
+        raise UserError("The last frame must come after the first frame")
+    return (a, b)
+
+
 def _bg(form):
     bg = form.get("bg", "none")
     if bg not in BG_CHOICES:
@@ -241,8 +275,8 @@ def _check_size(src):
     try:
         w, h, n = probe_clip(src)
     except Exception as e:
-        raise UserError("The file could not be read. It may be damaged or not really "
-                        "a GIF or MP4") from e
+        raise UserError("The file could not be read. It may be damaged, or not really a GIF, "
+                        "video, WebP or animated PNG") from e
     s = min(1.0, WEB_MAX_SIDE / max(w, h, 1))
     need = int(w * s) * int(h * s) * 4 * max(n, 1)
     if n > 3000 or need > MAX_DECODED_BYTES:
@@ -293,19 +327,24 @@ def _native_pixels(frames, meta):
 
 def _load_clip(clip):
     """Decoded frames of a stored clip, cached for the clip in use."""
+    d = _jobs() / clip
     with _cache_lock:
         if clip in _clip_cache:
             _clip_cache[clip] = _clip_cache.pop(clip)      # most recently used goes last
+            _touch(d)
             return _clip_cache[clip]
-    d = _jobs() / clip
     srcs = list(d.glob("input.*")) if d.is_dir() else []
     if not srcs:
         raise UserError("That clip is no longer on the server. Upload it again")
-    frames, durations, meta = load_animation(srcs[0], max_side=WEB_MAX_SIDE)
+    try:
+        frames, durations, meta = load_animation(srcs[0], max_side=WEB_MAX_SIDE)
+    except (OSError, EOFError, SyntaxError) as e:          # a damaged or cut-off file
+        raise UserError("The file could not be read. It may be damaged, or not really a GIF, "
+                        "video, WebP or animated PNG") from e
     meta["name"] = (d / "name.txt").read_text() if (d / "name.txt").exists() else "clip"
     frames, meta = _native_pixels(frames, meta)
     meta = _characters(frames, meta)
-    os.utime(d)                                    # in use: not old
+    _touch(d)
     with _cache_lock:
         _clip_cache[clip] = (frames, durations, meta)
         # keep the most recently used clips, within the memory budget
@@ -394,6 +433,24 @@ def upload():
         return _error(e)
 
 
+@app.post("/analyze")
+def analyze():
+    """The loop again, with the page's loop settings (automatic or not, repeated frames,
+    a chosen range), so the page can say what the sheet will use before it is built."""
+    try:
+        frames, durations, _ = _clip_from_request()
+        form = request.form
+        holds = form.get("collapse_holds", "auto")
+        if holds not in ("auto", "1", "0"):
+            raise UserError(f"Unknown repeated-frames option '{holds}'")
+        return jsonify(analysis=analyze_clip(frames, durations,
+                                             loop_detect=form.get("loop_detect", "1") == "1",
+                                             collapse_holds={"1": True, "0": False}.get(holds),
+                                             frame_range=_range(form, len(frames))))
+    except Exception as e:
+        return _error(e)
+
+
 @app.get("/clip/<clip>/frame/<int:i>")
 def clip_frame(clip, i):
     if not _valid_id(clip):
@@ -414,10 +471,10 @@ def preview():
         i = max(0, min(_num(form, "frame", 0, int), len(frames) - 1))
         common, bg = _common(form), _bg(form)
         temporal = bg == "median" or common["smooth"] or common["denoise"] == "temporal"
-        variants = COMPARE_VARIANTS + ([("ai", "ai", True)]
-                                       if config.ENABLE_AI and ai_cutout.ready() else [])
-        plan = (variants if form.get("compare") == "1"
-                else [(bg, bg, form.get("defringe", "1") == "1")])
+        compare = form.get("compare") == "1"
+        variants = PAGE_COMPARE + ([("ai", "ai", True)]
+                                   if config.ENABLE_AI and ai_cutout.ready() else [])
+        plan = (variants if compare else [(bg, bg, form.get("defringe", "1") == "1")])
         t0 = time.time()
         out = []
         for label, b, fringe in plan:
@@ -427,13 +484,19 @@ def preview():
             img = res[i] if needs_all else res[0]
             rows = np.flatnonzero((img[..., 3] >= 128).any(axis=1))
             char_h = int(rows[-1] - rows[0] + 1) if rows.size else 0    # for the page's tips
-            if form.get("compare") != "1":
+            if not compare:
                 img = _pixelate([img], form, WEB_MAX_SIDE)[0][0]
             buf = io.BytesIO()
             Image.fromarray(img, "RGBA").save(buf, "PNG")
-            out.append(dict(label=COMPARE_LABELS.get(label, label), info=info, char_h=char_h,
-                            png="data:image/png;base64," + _b64(buf.getvalue())))
-        return jsonify(frame=i, variants=out, seconds=round(time.time() - t0, 2))
+            out.append(dict(label=COMPARE_LABELS.get(label, label), method=b, info=info,
+                            char_h=char_h, png="data:image/png;base64," + _b64(buf.getvalue())))
+        extra = {}
+        if compare:
+            # what Auto picks for this clip: the page offers "Use this" for the still-scene
+            # method through Auto, which has no button of its own
+            from background import choose_method
+            extra["auto"] = choose_method(frames)
+        return jsonify(frame=i, variants=out, seconds=round(time.time() - t0, 2), **extra)
     except Exception as e:
         return _error(e)
 
@@ -477,9 +540,13 @@ def _play_job(form, frames, durations, progress=None):
     if len(idx) > limit:
         idx = sorted(set(np.linspace(0, len(frames) - 1, limit).astype(int).tolist()))
     sub = progress and (lambda f, s=None: progress(0.9 * f, s))
-    if bg == "ai":          # only the frames that are shown; the network is slow
+    common = _common(form)
+    temporal = common["smooth"] or common["denoise"] == "temporal" or bg == "median"
+    if bg == "ai" or (len(idx) < len(frames) and not temporal):
+        # only the frames that are shown (the AI is slow, and a long clip is thinned);
+        # the whole clip still decides the method
         part, info = run_pipeline([frames[k] for k in idx], bg=bg, bg_ref=frames, progress=sub,
-                                  defringe=form.get("defringe", "1") == "1", **_common(form))
+                                  defringe=form.get("defringe", "1") == "1", **common)
         res = dict(zip(idx, part))
     else:
         res, info = run_pipeline(frames, bg=bg, defringe=form.get("defringe", "1") == "1",
@@ -561,6 +628,8 @@ def _sheet_job(form, frames, durations, meta, progress=None):
     if n < 0 or n > 256:
         raise UserError("Number of frames must be between 1 and 256")
     holds = form.get("collapse_holds", "auto")
+    if holds not in ("auto", "1", "0"):
+        raise UserError(f"Unknown repeated-frames option '{holds}'")
     res = run_sheet_pipeline(
         frames, durations, n_frames=n or None,
         cell=(cw, ch) if cw and ch else None,
@@ -570,7 +639,7 @@ def _sheet_job(form, frames, durations, meta, progress=None):
         resize=resize, alpha_threshold=thr or None,
         loop_detect=form.get("loop_detect", "1") == "1",
         playback_fps=_num(form, "playback_fps", 0) or None,
-        collapse_holds={"1": True, "0": False}.get(holds),
+        collapse_holds={"1": True, "0": False}.get(holds), frame_range=_range(form, len(frames)),
         want_source=True, bg=_bg(form), defringe=form.get("defringe", "1") == "1",
         progress=progress, **look, **_common(form))
     if progress:
@@ -602,6 +671,7 @@ def _task_clip(form):
     clip = form.get("clip")
     if not _valid_id(clip) or not (_jobs() / clip).is_dir():
         raise UserError("That clip is no longer on the server. Upload it again")
+    _touch(_jobs() / clip)                 # before the task makes a new folder and prunes
     return clip
 
 

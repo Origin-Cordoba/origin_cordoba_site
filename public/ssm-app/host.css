@@ -141,7 +141,8 @@ select { border-radius: 999px; }
 
 /* ------------------------------------------------------------ preview */
 .welcome h1 { font-weight: 450; letter-spacing: -.04em; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.05; }
-.strip { border-radius: 16px; }
+/* the film strip is dark in both themes, so its highlight (chosen and playing frame) is light */
+.strip { border-radius: 16px; --amber: #f2f2f0; }
 .frame { border-radius: 22px; border: 0; }
 .toolbar { border-radius: 22px 22px 0 0; border-width: 1px; background: var(--well); }
 .workspace { border-width: 1px; border-radius: 0 0 22px 22px; }

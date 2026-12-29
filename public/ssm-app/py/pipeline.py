@@ -80,18 +80,25 @@ DEFAULT_SHEET_FRAMES = 8
 AUTO_MERGE_SHARE = 0.10      # auto-merge held poses when at least this share of frames repeat
 
 
-def prepare_cycle(frames, durations, loop_detect=True, collapse_holds=None):
+def prepare_cycle(frames, durations, loop_detect=True, collapse_holds=None, frame_range=None):
     """Held poses -> loop detection -> one cycle.  Shared by the sheet builder and the
     page's clip analysis, so both always report the same numbers.
 
     collapse_holds: True merges repeated frames, False keeps them, None (auto) merges
     them when at least 10 percent of the frames are repeats.
-    Returns (cycle, cycle_ms, loop, notes, merged).
+    frame_range: (first, last), 1-based and inclusive: only these frames of the clip are
+    used (the person picked the loop by hand, or cut away a start and end).
+    Returns (cycle, cycle_ms, loop, notes, merged, phases).  phases is None, or for a
+    folded cycle (see loop.find_loop) where each frame sits in the cycle (0..1).
     """
-    from loop import (collapse_holds as _collapse, count_repeats, detect_loop,
+    from loop import (collapse_holds as _collapse, count_repeats, find_loop,
                       trim_to_cycle)
 
-    notes, n_src = [], len(frames)
+    notes = []
+    if frame_range:
+        a, b = _clip_range(frame_range, len(frames))
+        frames, durations = list(frames[a:b]), list(durations[a:b])
+    n_src = len(frames)
     repeats = count_repeats(frames)
     merge = collapse_holds if collapse_holds is not None else (
         repeats >= max(1, AUTO_MERGE_SHARE * n_src))
@@ -101,23 +108,44 @@ def prepare_cycle(frames, durations, loop_detect=True, collapse_holds=None):
         merged = n_src - len(frames)
         notes.append(f"Merged {merged} repeated frames (the clip holds each pose for "
                      "several frames)")
-    if loop_detect:
-        loop = detect_loop(frames)
+    if loop_detect and len(frames) > 1:
+        loop = find_loop(frames)
     else:
         loop = dict(start=0, period=len(frames), seam_error=None, confidence=None,
-                    kind="disabled", n_frames=len(frames), n_cycles=1, dropped_tail=0)
+                    kind="disabled" if len(frames) > 1 else "single", n_frames=len(frames),
+                    n_cycles=1, dropped_tail=0)
     cycle, cycle_ms = trim_to_cycle(frames, durations, loop)
-    if loop_detect and loop["confidence"] is not None and loop["confidence"] < 0.5:
-        notes.append(f"No clear loop found (confidence {loop['confidence']:.2f}); "
-                     "the whole clip is used as one cycle")
-    return cycle, cycle_ms, loop, notes, merged
+    phases = loop.pop("_phases", None)
+    loop.pop("_order", None)
+    if loop["kind"] == "folded":
+        notes.append(f"The cycle is {loop['cycle_frames']:.1f} frames long, not a whole number, "
+                     f"so frames from all {loop['cycles']:.1f} repeats were put in order to "
+                     "build one smooth cycle")
+    elif loop["kind"] == "whole_clip" and loop["confidence"] is not None and loop["confidence"] < 0.5:
+        notes.append("No clear loop found, so the whole clip is used as one cycle. If the "
+                     "animation repeats in the clip, set the first and last frame of one loop "
+                     "under Advanced settings, Loop and timing")
+    return cycle, cycle_ms, loop, notes, merged, phases
 
 
-def analyze_clip(frames, durations, loop_detect=True, collapse_holds=None):
+def _clip_range(frame_range, n):
+    """(first, last) 1-based inclusive -> slice bounds, checked."""
+    try:
+        a, b = (int(v) for v in frame_range)
+    except (TypeError, ValueError) as e:
+        raise ValueError("The first and last frame must be whole numbers") from e
+    if not (1 <= a <= n and 1 <= b <= n):
+        raise ValueError(f"The first and last frame must be between 1 and {n}")
+    if b < a:
+        raise ValueError("The last frame must come after the first frame")
+    return a - 1, b
+
+
+def analyze_clip(frames, durations, loop_detect=True, collapse_holds=None, frame_range=None):
     """What the page shows after an upload: loop, merged holds, how many frames a sheet
     can hold."""
-    cycle, cycle_ms, loop, notes, merged = prepare_cycle(frames, durations, loop_detect,
-                                                         collapse_holds)
+    cycle, cycle_ms, loop, notes, merged, _ = prepare_cycle(frames, durations, loop_detect,
+                                                            collapse_holds, frame_range)
     return dict(loop=loop, merged=merged, notes=notes, cycle_length=len(cycle),
                 cycle_ms=float(sum(cycle_ms)), source_frames=len(frames))
 
@@ -170,7 +198,7 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
                        playback_fps=None, collapse_holds=None, want_source=False,
                        style="original", palette_size=16, dither="ordered", progress=None,
                        all_frames=False, preset="auto", boost=True, cleanup=True, edges=True,
-                       **pipeline_kw):
+                       frame_range=None, **pipeline_kw):
     """load -> merge held poses -> loop detect and trim -> run_pipeline on the whole
     cycle -> sample N -> align and crop -> fit to cell -> pack.
 
@@ -213,8 +241,8 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
     n_src = len(frames)
     if progress:
         progress(0.0, "Finding the loop")
-    cycle, cycle_ms, loop, notes, merged = prepare_cycle(frames, durations, loop_detect,
-                                                         collapse_holds)
+    cycle, cycle_ms, loop, notes, merged, phases = prepare_cycle(
+        frames, durations, loop_detect, collapse_holds, frame_range)
     repeats = 0 if merged else count_repeats(cycle)
 
     # temporal methods (denoise=temporal, median, smooth) need every frame of the cycle
@@ -232,7 +260,7 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
         # clip still decides the method and, for AI, the model
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            _, idx = sample_frames(cycle, n)
+            _, idx = sample_frames(cycle, n, phases)
         kw = dict(pipeline_kw)
         kw.setdefault("bg_ref", cycle)
         part, info = run_pipeline([cycle[i] for i in idx], base_out=base,
@@ -250,13 +278,13 @@ def run_sheet_pipeline(frames, durations, n_frames=None, cell=None, cell_height=
                                        progress=_span(progress, 0.08, 0.85), **pipeline_kw)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            picked, idx = sample_frames(cycle_out, n)
+            picked, idx = sample_frames(cycle_out, n, phases)
     notes += [str(w.message) for w in caught]
 
     if repeats and count_repeats(picked) > 0:
         notes.append(f"{count_repeats(picked)} of the {len(picked)} sampled frames repeat the one "
-                     "before (the clip holds poses for several frames). "
-                     "Turn on 'Merge repeated frames' (or --collapse-holds) to remove them")
+                     "before (the clip holds poses for several frames). To leave them out, set "
+                     "Repeated frames to Always merge under Advanced settings, Loop and timing")
     if all(int(f[..., 3].min()) == 255 for f in picked):
         notes.append("The frames have no transparent areas, so cropping and alignment use the "
                      "whole picture. Pick a background option to cut the character out")

@@ -27,6 +27,9 @@ progress_hook = None     # optional callable(task_id, fraction, stage): the brow
                          # forwards progress to the page as it happens
 
 
+INLINE_KEEP = 6          # tasks remembered by the in-browser version (see _keep_latest)
+
+
 class Cancelled(Exception):
     """The person cancelled the task."""
 
@@ -74,6 +77,7 @@ class Runner:
             with self._lock:
                 self._active += 1
             self._run(tid, kind, fn, args, kwargs)
+            self._keep_latest(INLINE_KEEP)
             return tid
         with self._lock:
             if self._active >= self.max_queue:
@@ -144,6 +148,17 @@ class Runner:
             try:
                 (self._dir() / f"{tid}.cancel").unlink()
             except FileNotFoundError:
+                pass
+
+    def _keep_latest(self, keep):
+        """Forget all but the newest `keep` tasks.  In the browser the files live in memory
+        and a playback result holds every frame as a picture, so they must not pile up; the
+        page reads a result right after the task, so older ones are never asked for."""
+        files = sorted(self._dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for p in files[keep:]:
+            try:
+                p.unlink()
+            except OSError:
                 pass
 
     def _prune(self):

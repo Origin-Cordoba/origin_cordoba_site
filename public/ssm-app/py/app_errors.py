@@ -21,6 +21,13 @@ def public_message(e):
         return str(e), dict(expected=True, busy=True)
     if isinstance(e, ai_cutout.NotReady):
         return str(e), dict(expected=True, ai_not_ready=True)
+    from werkzeug.exceptions import RequestEntityTooLarge
+    if isinstance(e, RequestEntityTooLarge):
+        # raised while reading the upload inside a view (the in-browser version reaches the
+        # app this way), so the app-wide 413 handler never sees it
+        import config
+        return (f"That file is larger than {config.MAX_UPLOAD_MB} MB. Use a shorter or smaller "
+                "clip."), dict(expected=True)
     if isinstance(e, MemoryError):
         return ("The clip needs more memory than the server has. Try a shorter clip or a "
                 "smaller frame height."), dict(expected=True)

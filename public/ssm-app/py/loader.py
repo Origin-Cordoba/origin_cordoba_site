@@ -62,10 +62,12 @@ def load_animation(path, max_side=None):
     if ext not in SUPPORTED:
         raise ValueError(f"Unsupported format '{ext}'. Use .gif, .webp, .png (APNG) or .mp4")
 
+    video = None
     if ext in IMAGE_ANIMS:
         frames, durations = _load_gif(path)
     elif ext == ".frames":
         frames, durations = _load_frames(path)
+        video = _frames_header(path).get("video")     # what the browser read from the video
     else:
         frames, durations = _load_mp4(path)
     if not frames:
@@ -83,6 +85,9 @@ def load_animation(path, max_side=None):
     }
     if scale != 1.0:
         meta["scaled"] = round(scale, 4)
+    if isinstance(video, dict):
+        meta["video"] = {k: video[k] for k in ("width", "height", "seconds", "sample_fps", "ext")
+                         if k in video}
     return frames, durations, meta
 
 

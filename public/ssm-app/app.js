@@ -20,16 +20,18 @@
   // server), or inside a website where Python runs in the browser (window.SSM_HOST
   // answers the same requests, see host.js).
   const HOST = window.SSM_HOST || null;
+  const NOT_RESPONDING = HOST ? 'The tool stopped responding. Reload the page and try again.'
+    : 'The app is not responding. Check that the window running it is still open.';
   const api = HOST ? (url, opts) => HOST.fetch(url, opts) : (url, opts) => fetch(url, opts);
   const setImg = (el, url) => (HOST ? HOST.img(el, url) : (el.src = url));
   if (HOST) {
     // Cancel restarts Python in the browser, which forgets finished sheets
-    HOST.onreset = () => {
+    HOST.onreset = (reason) => {
       S.play = null;
       if (S.ed) {
         closeEditor();
         $('#toEditBtn').hidden = true;
-        toast('The last sprite sheet was cleared when the build was cancelled. Create it again when you are ready.');
+        if (reason === 'cancel') toast('The last sprite sheet was cleared when the build was cancelled. Create it again when you are ready.');
       }
     };
   }
@@ -65,7 +67,9 @@
     try { r = await api(url, { method: 'POST', body: fd, signal }); }
     catch (e) {
       if (e.name === 'AbortError') throw e;
-      throw new Error('The app is not responding. Check that the window running it is still open.');
+      // in the browser version the error comes from the page itself and says what went
+      // wrong (a video it cannot play, the engine failing to load); keep it
+      throw new Error(HOST ? (e.message || NOT_RESPONDING) : NOT_RESPONDING);
     }
     let j = null;
     try { j = await r.json(); } catch (e) { /* not JSON */ }
@@ -98,7 +102,7 @@
         if (e.name === 'AbortError') throw e;
         if (++misses < 5) continue;                 // a short network hiccup is not a failure
         throw new Error(e.message && !/fetch|network/i.test(e.message) ? e.message
-          : 'The app is not responding. Check that the window running it is still open.');
+          : NOT_RESPONDING);
       }
       if (onProgress) onProgress(st.progress || 0, st.stage || '');
       if (st.status === 'done') return st.result;
@@ -109,6 +113,7 @@
   const radio = (name) => ($(`input[name="${name}"]:checked`) || {}).value;
   const pick = (name, value) => { const r = $(`input[name="${name}"][value="${value}"]`); if (r) r.checked = true; };
   const fmtS = (ms) => (ms / 1000).toFixed(2).replace(/\.?0+$/, '') + '\u00a0s';
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const hexOf = (r, g, b) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
   const frameUrl = (i) => `/clip/${S.clip.clip}/frame/${i}`;
 
@@ -168,22 +173,79 @@
     const maxMb = (S.server && S.server.max_upload_mb) || 100;
     if (f.size > maxMb * 1024 * 1024) { toast(`That file is larger than ${maxMb} MB. Use a shorter or smaller clip.`, 'err'); return; }
     if (hasHandEdits() && !window.confirm('Opening a new clip discards the frames you edited by hand. Continue?')) return;
-    busy(true, 'Reading your animation', 'Finding the loop and checking the frames.', false);
+    const video = !!HOST && videoExt.includes(ext);       // the browser reads videos frame by frame first
+    busy(true, video ? 'Reading your video' : 'Reading your animation', 'Finding the loop and checking the frames.', video);
+    if (video) HOST.progress = busyProgress;
     const fd = new FormData();
     fd.append('file', f);
-    try { setClip(await postForm('/upload', fd)); }
-    catch (e) { toast(e.message, 'err'); }
-    finally { busy(false); }
+    const ctl = new AbortController();
+    S.buildCtl = ctl;                                       // the overlay's Cancel stops reading
+    try { setClip(await postForm('/upload', fd, ctl.signal)); }
+    catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); }
+    finally {
+      if (video) HOST.progress = null;
+      if (S.buildCtl === ctl) S.buildCtl = null;
+      busy(false);
+    }
+  }
+
+  // the Look settings that a pixel-art clip chooses by itself, read and set as one
+  function lookNow() {
+    return { style: radio('style'), size: radio('size'), dither: radio('dither'), palette: $('#pixelPalette').value,
+      edges: $('#pixelEdges').checked, cleanup: $('#pixelCleanup').checked, boost: $('#pixelBoost').checked,
+      resize: $('#resize').value };
+  }
+  function setLook(l) {
+    pick('style', l.style); pick('size', l.size); pick('dither', l.dither);
+    $('#pixelPalette').value = l.palette;
+    $('#pixelEdges').checked = l.edges; $('#pixelCleanup').checked = l.cleanup; $('#pixelBoost').checked = l.boost;
+    $('#resize').value = l.resize;
+    updateSizeHint();
   }
 
   function loopText(a) {
-    const n = a.cycle_length;
-    let t;
-    if (a.loop.kind === 'period') t = `Loop found: ${n} different frames, ${fmtS(a.cycle_ms)} long.`;
-    else if (a.loop.confidence !== null && a.loop.confidence < 0.5) t = `No clear loop found, so all ${n} frames are used.`;
-    else t = `The whole clip is one loop of ${n} frames, ${fmtS(a.cycle_ms)} long.`;
-    if (a.merged) t += ` ${a.merged} repeated frames were merged.`;
+    const L = a.loop, n = a.cycle_length;
+    const first = +$('#rangeFirst').value, last = +$('#rangeLast').value;
+    let t = first || last ? `Using frames ${first || 1} to ${last || a.source_frames}. ` : '';
+    if (L.kind === 'single') t += 'A single picture, so the sheet holds one frame.';
+    else if (L.kind === 'period') t += `Loop found: ${plural(n, 'different frame')}, ${fmtS(a.cycle_ms)} long.`;
+    else if (L.kind === 'folded') {
+      t += `Loop found: one cycle is ${fmtS(a.cycle_ms)} long and repeats about ${Math.round(L.cycles)} times. ` +
+        `Frames from every repeat are put in order, so the sheet can use up to ${n}.`;
+    } else if (L.kind === 'disabled') t += `Loop finding is off, so all ${plural(n, 'frame')} are used as one loop.`;
+    else if (L.confidence !== null && L.confidence < 0.5) {
+      t += `No clear loop found, so all ${plural(n, 'frame')} are used. If the animation repeats, pick one loop under Advanced settings, Loop and timing.`;
+    } else t += `${first || last ? 'They make' : 'The whole clip is'} one loop of ${plural(n, 'frame')}, ${fmtS(a.cycle_ms)} long.`;
+    if (L.compared === 'subject' && L.kind !== 'whole_clip') t += ' The character moves across the picture, so it was lined up first to find the loop.';
+    if (a.merged) t += ` ${plural(a.merged, 'repeated frame')} ${a.merged === 1 ? 'was' : 'were'} merged.`;
     return t;
+  }
+
+  // the loop settings changed: ask what the sheet will use now
+  let analyzeTimer = null, analyzeCtl = null;
+  function reanalyze() {
+    clearTimeout(analyzeTimer);
+    analyzeTimer = setTimeout(async () => {
+      if (!S.clip) return;
+      if (analyzeCtl) analyzeCtl.abort();
+      const ctl = new AbortController();
+      analyzeCtl = ctl;
+      const fd = new FormData();
+      fd.append('clip', S.clip.clip);
+      fd.append('loop_detect', $('#loopDetect').checked ? '1' : '0');
+      fd.append('collapse_holds', $('#holds').value);
+      fd.append('range_first', $('#rangeFirst').value);
+      fd.append('range_last', $('#rangeLast').value);
+      try {
+        const j = await postForm('/analyze', fd, ctl.signal);
+        if (ctl !== analyzeCtl || !S.clip) return;
+        S.clip.analysis = j.analysis;
+        $('#clipLoop').textContent = loopText(j.analysis);
+        updateFramesLimit(false);
+      } catch (e) {
+        if (e.name !== 'AbortError') toast(e.message, 'err');
+      }
+    }, 250);
   }
 
   function setClip(j) {
@@ -192,8 +254,9 @@
     S.play = null;
     S.clip = j; S.frame = 0; S.charH = 0;
     const m = j.meta, a = j.analysis;
-    $('#clipName').textContent = `${m.name}.${m.source}`;
-    const facts = [`${m.width} × ${m.height} px`, `${m.frame_count} frames`, fmtS(m.total_ms)];
+    $('#clipName').textContent = `${m.name}.${(m.video && m.video.ext) || m.source}`;
+    const facts = [`${m.width} × ${m.height} px`, plural(m.frame_count, 'frame'), fmtS(m.total_ms)];
+    if (m.video) facts.push(`read from a ${m.video.width} × ${m.video.height} video at ${Math.round(m.video.sample_fps)} frames per second`);
     if (m.has_alpha) facts.push('transparent background');
     if (m.scaled) facts.push('shrunk to fit');
     if (m.pixel_grid) facts.push('pixel art');
@@ -217,12 +280,21 @@
       $('#pixelNote').textContent = pg.scale > 1
         ? `This clip is already pixel art: ${pg.width} × ${pg.height} pixels, shown about ${pg.scale} times bigger. It has been rebuilt on its own pixel grid, and the Pixel art look keeps it exactly as drawn.`
         : `This clip is already pixel art (${pg.width} × ${pg.height} pixels). The Pixel art look keeps it exactly as drawn.`;
-      pick('style', 'pixel');
-      pick('size', 'orig');
-      pick('dither', 'none');
-      $('#pixelPalette').value = 'source';
-      ['#pixelEdges', '#pixelCleanup', '#pixelBoost'].forEach((id) => { $(id).checked = false; });
-      $('#resize').value = 'nearest';
+      if (!S.autoPixel) S.autoPixel = { before: lookNow() };     // the person's own choices
+      setLook({ style: 'pixel', size: 'orig', dither: 'none', palette: 'source', edges: false,
+        cleanup: false, boost: false, resize: 'nearest' });
+      S.autoPixel.applied = lookNow();
+      applyLook();
+    } else if (S.autoPixel) {
+      // the last clip was pixel art and chose these settings: put the person's own choices
+      // back for this clip, unless they changed the settings since
+      const changed = JSON.stringify(lookNow()) !== JSON.stringify(S.autoPixel.applied);
+      if (!changed) setLook(S.autoPixel.before);
+      else if ($('#pixelPalette').value === 'source') {
+        $('#pixelPalette').value = 'auto';
+        ['#pixelEdges', '#pixelCleanup', '#pixelBoost'].forEach((id) => { $(id).checked = true; });
+      }
+      S.autoPixel = null;
       applyLook();
     } else if ($('#pixelPalette').value === 'source') {
       $('#pixelPalette').value = 'auto';
@@ -230,6 +302,7 @@
       applyLook();
     }
     setImg($('#clipThumb'), frameUrl(0));
+    ['#rangeFirst', '#rangeLast'].forEach((id) => { $(id).value = ''; $(id).max = String(m.frame_count); });
     $('#clipLoop').textContent = loopText(a);
     $('#clipCard').hidden = false;
     drop.hidden = true;
@@ -247,6 +320,8 @@
     setImg($('#origImg'), frameUrl(0));
     $('#cutImg').removeAttribute('src');
     schedulePreview(0);
+    // the upload was read with the default loop settings: say what the person's own do
+    if (!$('#loopDetect').checked || $('#holds').value !== 'auto') reanalyze();
   }
 
   // ------------------------------------------------------------------ step 2: settings
@@ -288,7 +363,7 @@
     try {
       const r = await api('/ai/download', { method: 'POST' });
       S.ai = await r.json();
-    } catch (e) { toast('The app is not responding. Check that its window is still open.', 'err'); return; }
+    } catch (e) { toast(HOST ? e.message : NOT_RESPONDING, 'err'); return; }
     showAiSetup();
     const poll = async () => {
       await refreshAi();
@@ -349,8 +424,7 @@
 
   function maxFrames() {
     if (!S.clip) return 256;
-    const a = S.clip.analysis;
-    return $('#loopDetect').checked ? a.cycle_length : Math.max(1, a.source_frames - a.merged);
+    return Math.max(1, S.clip.analysis.cycle_length);     // follows the loop settings (reanalyze)
   }
   function updateFramesLimit(resetValue) {
     const max = maxFrames(), inp = $('#frames');
@@ -369,7 +443,7 @@
     const inp = $('#frames');
     inp.value = String(Math.max(1, Math.min(+inp.max || 256, Math.round(+inp.value) || 1)));
   });
-  $('#loopDetect').addEventListener('change', () => updateFramesLimit(false));
+  ['#loopDetect', '#holds', '#rangeFirst', '#rangeLast'].forEach((id) => $(id).addEventListener('change', reanalyze));
 
   function updateSizeHint() {
     const w = +$('#cellW').value, h = +$('#cellH').value;
@@ -500,6 +574,8 @@
       if ($('#hardAlpha').checked && !pixel) fd.append('alpha_threshold', '128');
       fd.append('loop_detect', chk('#loopDetect'));
       fd.append('collapse_holds', val('#holds'));
+      fd.append('range_first', val('#rangeFirst'));
+      fd.append('range_last', val('#rangeLast'));
       fd.append('playback_fps', val('#playFps'));
     }
     return fd;
@@ -771,11 +847,14 @@
   $('#addKeep').addEventListener('click', () => { const h = readHex(); if (h) addColor('keep', h); });
 
   // ------------------------------------------------------------------ advanced tools
+  // "Use this" sets the Background choice.  The still-scene method has no button of its own:
+  // Auto uses it for still scenes, so it is offered through Auto when Auto picks it here.
   const USE_SETTINGS = {
     'Plain background': { bg: 'flood', defringe: true },
     'Plain, halo kept': { bg: 'flood', defringe: false },
     'Busy background': { bg: 'grabcut', defringe: true },
-    'Still scene': { bg: 'motion', defringe: true },
+    'Still scene': { bg: 'auto', defringe: true, onlyIfAuto: 'motion' },
+    AI: { bg: 'ai', defringe: true },
   };
   $('#compareBtn').addEventListener('click', async () => {
     if (!S.clip) { toast('Upload an animation first.'); return; }
@@ -797,16 +876,19 @@
         fig.querySelector('img').alt = v.label;
         fig.querySelector('span').textContent = v.label;
         const use = USE_SETTINGS[v.label];
-        if (use) {
+        const radioEl = use && $(`input[name="bg"][value="${use.bg}"]`);
+        if (use && radioEl && (!use.onlyIfAuto || j.auto === use.onlyIfAuto)) {
           const b = document.createElement('button');
           b.type = 'button'; b.className = 'ghost small'; b.textContent = 'Use this';
           b.addEventListener('click', () => {
-            $(`input[name="bg"][value="${use.bg}"]`).checked = true;
+            radioEl.checked = true;
             $('#defringe').checked = use.defringe;
             $('#bgHint').textContent = BG_HINTS[use.bg];
             $('#compareView').hidden = true;
+            showAiSetup();
             schedulePreview(0);
-            toast(`Switched to ${v.label.toLowerCase()}.`);
+            toast(use.bg === 'auto' ? 'Switched to Auto, which uses the still scene method for this clip.'
+              : `Switched to ${v.label === 'AI' ? 'the AI cut-out' : v.label.toLowerCase()}.`);
           });
           fig.querySelector('figcaption').appendChild(b);
         }
@@ -905,20 +987,31 @@
       playing: true, pidx: 0, timer: null, thumbs: [], links: j, sel: null };
     [edC, onC, animC].forEach((c) => { c.width = w; c.height = h; });
     $('#selOverlay').setAttribute('viewBox', `0 0 ${w} ${h}`);
-    const as = Math.min(190 / w, 150 / h);
-    animC.style.width = Math.round(w * as) + 'px';
-    animC.style.height = Math.round(h * as) + 'px';
     $('#fpsOut').textContent = `${m.fps.toFixed(1).replace(/\.0$/, '')} fps`;
     buildStrip();
     renderSummary(j);
     updateLinks(j);
     updateSaveState();
     showEditor();
+    sizeAnim();
     $('#onionBtn').setAttribute('aria-pressed', 'false');
     setTool('erase');
     select(0);
     requestAnimationFrame(() => fitZoom());
     play();
+  }
+
+  // the animation preview fills its box (which is smaller on narrow screens), keeping
+  // the frame's shape
+  function sizeAnim() {
+    const e = S.ed;
+    if (!e) return;
+    const box = animC.parentElement;
+    const bw = Math.max(40, box.clientWidth - 16), bh = Math.max(40, box.clientHeight - 16);
+    const k = Math.min(bw / e.w, bh / e.h);
+    animC.style.width = Math.max(1, Math.round(e.w * k)) + 'px';
+    animC.style.height = Math.max(1, Math.round(e.h * k)) + 'px';
+    animC.style.imageRendering = k >= 1 ? 'pixelated' : 'auto';   // smooth when shrunk
   }
 
   function closeEditor() {
@@ -936,6 +1029,7 @@
     $('#welcome').hidden = true;
     $('#previewView').hidden = true;
     $('#editView').hidden = false;
+    sizeAnim();
     if (!S.ed.timer && S.ed.playing) play();
   }
 
@@ -943,7 +1037,7 @@
     const m = j.meta;
     const p = m.padding;
     $('#summary').textContent =
-      `${m.frame_count} frames of ${m.cell_w} × ${m.cell_h} px in a ${m.columns} by ${m.rows} grid. ` +
+      `${plural(m.frame_count, 'frame')} of ${m.cell_w} × ${m.cell_h} px in a ${m.columns} by ${m.rows} grid. ` +
       `The sheet is ${m.sheet_w} × ${m.sheet_h} px and plays at ${m.fps.toFixed(1).replace(/\.0$/, '')} frames per second.`;
     const st = m.settings || {};
     const pal = st.style === 'pixel' ? (st.palette || []) : [];
@@ -987,6 +1081,7 @@
       c.width = e.w; c.height = e.h;
       c.style.width = Math.max(1, Math.round(e.w * sc)) + 'px';
       c.style.height = Math.max(1, Math.round(e.h * sc)) + 'px';
+      c.style.imageRendering = sc >= 1 ? 'pixelated' : 'auto';
       b.addEventListener('click', () => select(k));
       strip.appendChild(b);
       e.thumbs.push({ btn: b, ctx: c.getContext('2d') });
@@ -1111,6 +1206,7 @@
     clearTimeout(resizeT);
     resizeT = setTimeout(() => {
       if (!S.ed || $('#editView').hidden) return;
+      sizeAnim();
       if (S.ed.autoFit) fitZoom(); else place();
     }, 150);
   });

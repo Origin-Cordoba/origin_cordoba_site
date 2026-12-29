@@ -19,6 +19,7 @@
   const queue = [];                   // requests not yet sent; one runs at a time
   let current = null;
   let lastClip = null;                // {id, file} of the last upload, replayed after a restart
+  let pendingClip = null;             // the upload being sent
   const alias = new Map();            // old clip id -> clip id in the restarted worker
   const blobUrls = new Map();
 
@@ -56,11 +57,21 @@
     const m = e.data;
     if (m.type === 'boot') { showBoot(m.stage); return; }
     if (m.type === 'ready') { showBoot(null); HOST._boot.ok(); return; }
-    if (m.type === 'init-error') { showBoot(null); HOST._boot.no(new Error(m.error)); return; }
+    if (m.type === 'init-error') {
+      showBoot(null);
+      HOST._boot.no(new Error('The tool could not start its engine. Check your internet connection and reload the page.'));
+      return;
+    }
     if (m.type === 'progress') { if (HOST.progress) HOST.progress(m.fraction, m.stage); return; }
     const w = waiting.get(m.id);
     waiting.delete(m.id);
     if (current && current.id === m.id) { current = null; setTimeout(pump, 0); }
+    if (m.type === 'error' && m.fatal) {
+      // Python ran out of memory or broke: answer with a plain message and start a new one
+      if (w && !w.aborted) w.reject(new Error(CRASHED));
+      restart('crash');
+      return;
+    }
     if (!w || w.aborted) return;
     if (m.type === 'error') w.reject(new Error(m.error));
     else w.resolve(new Response(m.body, { status: m.status, headers: m.headers }));
@@ -132,7 +143,8 @@
     }
   }
 
-  function restart() {
+  const CRASHED = 'The tool ran out of memory on this clip and has restarted. Try a shorter clip, fewer frames or a smaller frame height.';
+  function restart(reason) {
     if (worker) worker.terminate();
     worker = null;
     booting = null;
@@ -142,7 +154,7 @@
     for (const j of all) { waiting.delete(j.id); j.reject(abortError()); }
     for (const u of blobUrls.values()) URL.revokeObjectURL(u);
     blobUrls.clear();
-    if (HOST.onreset) HOST.onreset();
+    if (HOST.onreset) HOST.onreset(reason || 'cancel');
     start().catch(() => {});          // get ready again in the background
   }
 
@@ -161,7 +173,7 @@
         if (typeof v === 'string') msg.fields.push([k, fixIds(v)]);
         else {
           let file = v;
-          if (job.path === '/upload') file = await prepareUpload(v);
+          if (job.path === '/upload') file = await prepareUpload(v, () => job.aborted);
           msg.files.push([k, file.name || k, await file.arrayBuffer()]);
         }
       }
@@ -170,10 +182,10 @@
     return msg;
   }
 
-  async function prepareUpload(file) {
+  async function prepareUpload(file, stopped) {
     const ext = (file.name.split('.').pop() || '').toLowerCase();
-    const out = ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? await decodeVideo(file) : file;
-    lastClip = { file: out, id: null };
+    const out = ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? await decodeVideo(file, stopped) : file;
+    pendingClip = { file: out, id: null };          // becomes lastClip once the upload worked
     return out;
   }
 
@@ -197,7 +209,8 @@
     const r = await origRequest(url, opts);
     if (String(url).endsWith('/upload') && r.ok) {
       const j = await r.clone().json();
-      if (lastClip) { lastClip.id = j.clip; alias.delete(j.clip); }
+      if (pendingClip && j.clip) { lastClip = pendingClip; lastClip.id = j.clip; alias.delete(j.clip); }
+      pendingClip = null;
     }
     return r;
   };
@@ -205,34 +218,71 @@
   // ---------------------------------------------------------------- MP4 in the browser
   // The browser's video player decodes the clip; frames are taken every 1/30 s and sent
   // to Python as raw pixels (the ".frames" format in loader.py).
-  async function decodeVideo(file, fps = 30, maxFrames = 400, maxSide = 1280) {
+  const UNREADABLE = 'Your browser could not play this video. Try an MP4 with H.264 video, or a GIF.';
+  function once(el, ev, ms, msg) {          // wait for one event, with a time limit
+    return new Promise((ok, no) => {
+      const done = () => { stop(); ok(); };
+      const fail = () => { stop(); no(new Error(msg || UNREADABLE)); };
+      const t = setTimeout(fail, ms);
+      const stop = () => { clearTimeout(t); el.removeEventListener(ev, done); el.removeEventListener('error', fail); };
+      el.addEventListener(ev, done);
+      el.addEventListener('error', fail);
+    });
+  }
+  async function seek(v, t) {
+    const p = once(v, 'seeked', 20000, 'The video stopped loading. Try again, or use a shorter clip.');
+    v.currentTime = t;
+    await p;
+  }
+  async function decodeVideo(file, stopped = () => false, fps = 30, maxFrames = 400, maxSide = 1280) {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');
-    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
     try {
-      await new Promise((ok, no) => {
-        v.onloadeddata = ok;
-        v.onerror = () => no(new Error('This video could not be read. Try an MP4 with H.264 video, or a GIF.'));
-      });
-      const dur = v.duration;
+      const meta = once(v, 'loadedmetadata', 30000);
+      v.src = url;
+      await meta;
+      if (!v.videoWidth || !v.videoHeight) throw new Error('This file has no picture, only sound. Choose a video or a GIF.');
+      let dur = v.duration;
+      if (!isFinite(dur)) {
+        // videos recorded in a browser often have no length in the file: seeking far past
+        // the end makes the player find it
+        await seek(v, 1e101);
+        dur = isFinite(v.duration) ? v.duration : v.currentTime;
+      }
       if (!isFinite(dur) || dur <= 0) throw new Error('This video has no length information. Try another MP4 or a GIF.');
-      const n = Math.max(1, Math.min(maxFrames, Math.round(dur * fps)));
+      // The raw frames are uploaded to the app, so together they must stay under its
+      // upload limit: shrink them to fit, and halve the rate if they would get too small.
+      if (!cfg) cfg = await (await fetch(BASE + 'config.json')).json();
+      const budget = (cfg.maxUploadMb || 100) * 1024 * 1024 * 0.95;
+      const long = Math.max(v.videoWidth, v.videoHeight);
+      const count = (rate) => Math.max(1, Math.min(maxFrames, Math.round(dur * rate)));
+      const fit = (frames) => Math.min(1, maxSide / long,
+        Math.sqrt(budget / (frames * 4 * v.videoWidth * v.videoHeight)));
+      let n = count(fps);
+      if (long * fit(n) < Math.min(long, 400)) n = count(fps / 2);
       const step = dur / n;
-      const s = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
-      const w = Math.max(1, Math.round(v.videoWidth * s)), h = Math.max(1, Math.round(v.videoHeight * s));
+      const s = fit(n);
+      const w = Math.max(1, Math.floor(v.videoWidth * s)), h = Math.max(1, Math.floor(v.videoHeight * s));
       const c = new OffscreenCanvas(w, h);
       const x = c.getContext('2d', { willReadFrequently: true });
       const head = new TextEncoder().encode('SSMF1\n' + JSON.stringify({
-        width: w, height: h, count: n, durations: Array(n).fill(step * 1000) }) + '\n');
+        width: w, height: h, count: n, durations: Array(n).fill(step * 1000),
+        video: { width: v.videoWidth, height: v.videoHeight, seconds: dur, sample_fps: n / dur,
+          ext: (file.name.split('.').pop() || 'mp4').toLowerCase() } }) + '\n');
       const parts = [head];
       for (let k = 0; k < n; k++) {
-        await new Promise((ok) => { v.onseeked = ok; v.currentTime = Math.min(dur - 1e-3, (k + 0.5) * step); });
+        if (stopped()) throw abortError();
+        if (HOST.progress) HOST.progress(k / n, `Reading the video: frame ${k + 1} of ${n}`);
+        await seek(v, Math.min(dur - 1e-3, (k + 0.5) * step));
         x.drawImage(v, 0, 0, w, h);
         parts.push(new Uint8Array(x.getImageData(0, 0, w, h).data.buffer));
       }
       const base = file.name.replace(/\.[^.]+$/, '');
       return new File(parts, base + '.frames', { type: 'application/octet-stream' });
     } finally {
+      v.removeAttribute('src');
+      v.load();
       URL.revokeObjectURL(url);
     }
   }

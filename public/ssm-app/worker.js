@@ -51,8 +51,9 @@ sys.path.insert(0, '/app')
 os.environ.update(SPRITEGEN_DATA_DIR='/tmp/ssm', SPRITEGEN_INLINE_TASKS='1',
                   SPRITEGEN_ENABLE_SELF_TEST='0', SPRITEGEN_ALLOW_AI_INSTALL='0',
                   SPRITEGEN_CLEAN_ON_START='1', SPRITEGEN_MAX_UPLOAD_MB='${cfg.maxUploadMb || 100}',
-                  SPRITEGEN_JOB_TTL_MINUTES='600', SPRITEGEN_MAX_JOBS='20',
-                  SPRITEGEN_CLIP_CACHE_MB='400', SPRITEGEN_LOG_LEVEL='WARNING')
+                  SPRITEGEN_JOB_TTL_MINUTES='600', SPRITEGEN_MAX_JOBS='20', SPRITEGEN_MAX_CLIPS='1',
+                  SPRITEGEN_MAX_DECODED_MB='600', SPRITEGEN_CLIP_CACHE_MB='400',
+                  SPRITEGEN_LOG_LEVEL='WARNING')
 import webbridge
 `);
   post({ type: 'ready' });
@@ -153,7 +154,10 @@ self.onmessage = async (e) => {
     else if (m.type === 'request') await handle(m);
   } catch (err) {
     const msg = String((err && err.message) || err);
+    // Python itself stopped working (usually out of memory): the page starts a new engine
+    const fatal = (py && py._api && py._api.fatal_error_occurred) ||
+      /fatally failed|fatal error|out of memory|memory access out of bounds|allocation failed|Aborted\(/i.test(msg);
     if (m.type === 'init') post({ type: 'init-error', error: msg });
-    else post({ type: 'error', id: m.id, error: msg });
+    else post({ type: 'error', id: m.id, error: msg, fatal: !!fatal });
   }
 };

@@ -70,6 +70,7 @@ def atlas_json(meta, image, name):
                            spriteSourceSize=dict(x=0, y=0, w=r["w"], h=r["h"]),
                            sourceSize=dict(w=r["w"], h=r["h"]),
                            pivot=dict(x=px, y=1.0 - py),        # y measured from the top
+                           anchor=dict(x=px, y=1.0 - py),       # PixiJS reads this one
                            duration=ms)
     anim = _anim_name(name)
     data = dict(frames=frames, animations={anim: keys},

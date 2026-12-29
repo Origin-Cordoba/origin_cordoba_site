@@ -104,15 +104,41 @@ def masks_lineart(frames):
     return [line_art_mask(f, _border_colour(f[..., :3].astype(np.float32))) for f in frames]
 
 
+_clip_cache = {}          # results computed from the whole clip, kept for the clip in use
+
+
+def _per_clip(name, frames, make):
+    """make() once per clip: previews of one frame read the whole clip every time.  The
+    entry is only reused for the very same frame list (same first frame object)."""
+    key = (name, id(frames[0]), len(frames), frames[0].shape)
+    hit = _clip_cache.get(key)
+    if hit is not None and hit[0] is frames[0]:
+        return hit[1]
+    value = make()
+    if len(_clip_cache) > 6:
+        _clip_cache.clear()
+    _clip_cache[key] = (frames[0], value)
+    return value
+
+
 def motion_seeds(frames, change_tol=12, far=None):
     """Where the clip moves.  With a still camera the scenery is identical in every
     frame and only the character changes.  Returns (moving, near): pixels that change
     across the loop, and that area grown by `far` px (about 3 percent of the frame).
     Pixels outside `near` never change and are away from the motion: background."""
-    rgb = np.stack([f[..., :3] for f in frames]).astype(np.int16)
-    h, w = rgb.shape[1:3]
+    return _per_clip(("seeds", change_tol, far), frames,
+                     lambda: _motion_seeds(frames, change_tol, far))
+
+
+def _motion_seeds(frames, change_tol, far):
+    h, w = frames[0].shape[:2]
     far = far or max(8, int(0.03 * max(h, w)))
-    changes = (rgb.max(axis=0) - rgb.min(axis=0)).max(axis=2) > change_tol
+    lo = frames[0][..., :3].copy()           # running min and max: no stack of the clip
+    hi = lo.copy()
+    for f in frames[1:]:
+        np.minimum(lo, f[..., :3], out=lo)
+        np.maximum(hi, f[..., :3], out=hi)
+    changes = (hi.astype(np.int16) - lo).max(axis=2) > change_tol
     moving = cv2.morphologyEx(changes.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     near = cv2.dilate(moving, _kernel(2 * far + 1))
     return moving.astype(bool), near.astype(bool)
@@ -130,10 +156,19 @@ def static_share(frames, size=256, change_tol=12):
     return float(((st.max(axis=0) - st.min(axis=0)).max(axis=2) <= change_tol).mean())
 
 
-def modal_plate(frames, bits=5):
+def modal_plate(frames, bits=5, max_frames=16):
     """Background plate of a still scene: each pixel's most common colour across the
     frames (colours rounded to `bits` per channel so video noise does not split them).
-    Returns (plate, support): support is the share of frames showing that colour."""
+    Returns (plate, support): support is the share of frames showing that colour.
+    A long clip is read at up to max_frames evenly spaced frames (the work grows with the
+    square of the count)."""
+    return _per_clip(("plate", bits, max_frames), frames,
+                     lambda: _modal_plate(frames, bits, max_frames))
+
+
+def _modal_plate(frames, bits, max_frames):
+    if len(frames) > max_frames:
+        frames = [frames[int(i)] for i in np.linspace(0, len(frames) - 1, max_frames)]
     stack = np.stack([f[..., :3] for f in frames])
     q = (stack >> (8 - bits)).astype(np.int32)
     key = (q[..., 0] << (2 * bits)) | (q[..., 1] << bits) | q[..., 2]
@@ -290,7 +325,7 @@ def _fill_holes(mask):
     return mask | (inv.astype(bool) & ~np.isin(lab, edge))
 
 
-def remove_pockets(mask, rgb, bg, tol=22, seal=None, big_area=None):
+def remove_pockets(mask, rgb, bg, tol=22, seal=None, big_area=None, local=False):
     """Make enclosed background-coloured pockets transparent again.
 
     Pockets are bits of background trapped inside the silhouette, such as gaps
@@ -300,13 +335,23 @@ def remove_pockets(mask, rgb, bg, tol=22, seal=None, big_area=None):
       - it lies close to the outer background (<= seal px): it is a thin gap
         that was sealed off, not a deep feature like an eye.
     Other enclosed holes are filled, as before. Returns the new mask.
+    local=True also compares each pixel with the background next to the character near
+    it (the mean of the removed pixels around it), not only with one colour for the whole
+    frame, so pockets on a gradient are found too.
     """
     h, w = mask.shape
     seal = seal if seal is not None else max(4, int(0.015 * min(h, w)))
     big_area = big_area if big_area is not None else max(60, int(0.0004 * h * w))
     sil = _fill_holes(mask)
     depth = cv2.distanceTransform(sil.astype(np.uint8), cv2.DIST_L2, 3)
-    dist = np.linalg.norm(rgb[..., :3].astype(np.float32) - bg, axis=2)
+    rgb_f = rgb[..., :3].astype(np.float32)
+    dist = np.linalg.norm(rgb_f - bg, axis=2)
+    if local:
+        # read close by where enough background is near, further out deep inside the shape
+        for r in (max(8, int(0.06 * max(h, w))), max(24, int(0.18 * max(h, w)))):
+            near_bg, cnt = _local_background(rgb_f, sil, r)
+            d2 = np.linalg.norm(rgb_f - near_bg, axis=2)
+            dist = np.minimum(dist, np.where(cnt >= max(12, 0.02 * (2 * r + 1) ** 2), d2, np.inf))
     cand = sil & (dist <= tol)
     n, lab, stats, _ = cv2.connectedComponentsWithStats(cand.astype(np.uint8), connectivity=4)
     out = sil.copy()
@@ -689,7 +734,7 @@ def remove_background(frames, method="auto", refine=True, smooth=False,
     elif refine:
         masks = [refine_mask(m, fill_holes=not trapped) for m in masks]
     if trapped:
-        masks = [remove_pockets(m, f[..., :3], _removed_colour(f, m))
+        masks = [remove_pockets(m, f[..., :3], _removed_colour(f, m), local=True)
                  for m, f in zip(masks, frames)]
     if edge_smooth > 0 and method != "existing":
         masks = [smooth_mask(m, edge_smooth) for m in masks]

@@ -51,6 +51,7 @@ MODELS_DIR = _path(_env("MODELS", "models"))                # AI models (downloa
 CLEAN_ON_START = _env("CLEAN_ON_START", True, bool)         # wipe old jobs at start-up
 JOB_TTL_MINUTES = _env("JOB_TTL_MINUTES", 180, int)         # jobs older than this are deleted
 MAX_JOBS = _env("MAX_JOBS", 200, int)                       # and never more than this many
+MAX_CLIPS = _env("MAX_CLIPS", 0, int)                       # uploaded clips kept (0: no own limit)
 
 # limits (protect the server from huge files)
 MAX_UPLOAD_MB = _env("MAX_UPLOAD_MB", 100, int)
