@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 
 /* Site-wide UI state: the command palette and short confirmation messages (toasts). */
 
@@ -19,7 +19,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const notify = useCallback((text: string) => {
     window.clearTimeout(timer.current)
     setToast({ id: Date.now(), text })
-    timer.current = window.setTimeout(() => setToast(null), 2200)
+    timer.current = window.setTimeout(() => setToast(null), 3200)
   }, [])
 
   // Ctrl+K / Cmd+K anywhere, and "/" when not typing
@@ -45,7 +45,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       <div aria-live="polite" className="sr-only">{toast?.text}</div>
       {toast && (
         <div key={toast.id} className="toast" aria-hidden="true">
-          <Check className="h-4 w-4" />
+          <CheckCircle2 className="h-[18px] w-[18px] flex-none" />
           {toast.text}
         </div>
       )}

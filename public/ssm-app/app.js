@@ -54,6 +54,7 @@
     t.textContent = msg;
     t.className = 'toast' + (kind === 'err' ? ' err' : '');
     t.hidden = false;
+    t.onclick = () => { t.hidden = true; };
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { t.hidden = true; }, kind === 'err' ? 8000 : 3200);
   }

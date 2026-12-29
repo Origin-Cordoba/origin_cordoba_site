@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { RefreshCw, Upload } from 'lucide-react'
+import { AlertTriangle, RefreshCw, Upload } from 'lucide-react'
 import { imagesFrom } from '../lib/files'
 
 /** Where people drop, pick or paste their images. */
@@ -36,7 +36,7 @@ export function DropZone({
 
   return (
     <div
-      className={`dropzone flex flex-col items-center justify-center text-center ${compact ? 'gap-2 px-4 py-6' : 'gap-3 px-6 py-12 sm:py-16'}`}
+      className={`dropzone flex flex-col items-center justify-center text-center ${compact ? 'gap-2 px-4 py-6' : 'gap-3 px-5 py-8 sm:px-6 sm:py-16'}`}
       data-over={over}
       onDragOver={(e) => {
         e.preventDefault()
@@ -50,10 +50,10 @@ export function DropZone({
         if (files.length) onFiles(multiple ? files : files.slice(0, 1))
       }}
     >
-      <span className={`flex items-center justify-center rounded-[50%] bg-rust-dim text-rust-on transition-[transform,border-radius] duration-500 ease-[var(--ease-shape)] ${over ? 'scale-110 rounded-[18px]' : ''} ${compact ? 'h-11 w-11' : 'h-16 w-16'}`}>
+      <span className={`flex items-center justify-center rounded-[50%] bg-rust-dim text-rust-on transition-[transform,border-radius] duration-500 ease-[var(--ease-shape)] ${over ? 'scale-110 rounded-[18px]' : ''} ${compact ? 'h-11 w-11' : 'h-12 w-12 sm:h-16 sm:w-16'}`}>
         <Upload className={compact ? 'h-5 w-5' : 'h-6 w-6'} aria-hidden="true" />
       </span>
-      {!compact && <p className="text-xl font-semibold text-bone">{title ?? (multiple ? 'Drop images here' : 'Drop an image here')}</p>}
+      {!compact && <p className="text-lg font-semibold text-bone sm:text-xl">{title ?? (multiple ? 'Drop images here' : 'Drop an image here')}</p>}
       <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-bone-dim">
         <button type="button" className="btn btn-primary btn-sm" onClick={() => input.current?.click()}>
           {multiple ? 'Choose images' : 'Choose an image'}
@@ -113,12 +113,19 @@ export function Segmented<T extends string | number>({
   )
 }
 
-/** Error message area that screen readers announce. */
+/** Error message area that screen readers announce.  It is red with an icon, and it
+    scrolls itself into view when it appears, so a problem is never missed below the fold. */
 export function ErrorNote({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLParagraphElement>(null)
+  const shown = !!children
+  useEffect(() => {
+    if (shown) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [shown, children])
   if (!children) return null
   return (
-    <p role="alert" className="rounded-[20px] bg-rust-dim px-5 py-3.5 text-sm text-rust-on">
-      {children}
+    <p ref={box} role="alert" className="error-note">
+      <AlertTriangle className="h-[18px] w-[18px]" aria-hidden="true" />
+      <span>{children}</span>
     </p>
   )
 }

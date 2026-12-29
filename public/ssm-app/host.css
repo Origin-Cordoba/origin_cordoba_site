@@ -29,8 +29,10 @@
   --amber: #1c1b19;
   --danger: #a3322a;
   --danger-soft: #fbeceb;
-  --warn-soft: #ffffff;
-  --warn-ink: #1c1b19;
+  --warn-soft: #fff4d6;
+  --warn-ink: #5c4300;
+  --warn-line: #ecd08a;
+  --danger-line: #f1b4ad;
   --chk1: #ffffff;
   --chk2: #efede8;
   --film: #1c1b19;
@@ -60,10 +62,12 @@
   --accent-soft: #2c2c2c;
   --on-accent: #0f0f0f;
   --amber: #f2f2f0;
-  --danger: #f2b8b5;
-  --danger-soft: #2a1a19;
-  --warn-soft: #262626;
-  --warn-ink: #f2f2f0;
+  --danger: #ffb4ab;
+  --danger-soft: #3b1714;
+  --warn-soft: #33290f;
+  --warn-ink: #f5d38a;
+  --warn-line: #6b5420;
+  --danger-line: #7a2a23;
   --chk1: #222222;
   --chk2: #1b1b1b;
   --film: #0f0f0f;
@@ -137,7 +141,7 @@ select { border-radius: 999px; }
 /* the Create button stays at the bottom of the panel */
 .create { background: var(--panel); border-top: 0; margin: 0 -22px; padding: 14px 22px 18px; border-radius: 0 0 28px 28px; }
 .create .primary { padding: 14px; font-size: 1rem; }
-.create-note.confirm { border-radius: 14px; border: var(--well-edge); }
+.create-note.confirm { border-radius: 14px; border: 1px solid var(--warn-line); padding: 8px 12px; }
 
 /* ------------------------------------------------------------ preview */
 .welcome h1 { font-weight: 450; letter-spacing: -.04em; font-size: clamp(2rem, 3.4vw, 3rem); line-height: 1.05; }
@@ -148,14 +152,37 @@ select { border-radius: 999px; }
 .workspace { border-width: 1px; border-radius: 0 0 22px 22px; }
 .anim-box { border-radius: 16px; }
 .pickbar { border-radius: 999px; border: var(--well-edge); padding: 8px 8px 8px 18px; }
-.notices li { border-radius: 16px; border: var(--well-edge); }
+/* notices about the finished sheet: amber with a warning mark, so they are read */
+.notices li { position: relative; border-radius: 16px; border: 1px solid var(--warn-line); padding: 10px 14px 10px 40px; line-height: 1.45; font-weight: 500; }
+.notices li::before {
+  content: "!"; position: absolute; left: 12px; top: 10px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--warn-ink); color: var(--warn-soft); font-size: .75rem; font-weight: 800;
+}
 .pill { border-radius: 999px; }
 .tool { border-radius: 999px; }
 .tool[aria-pressed="true"], .toggle[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .help { border-radius: 28px; border: var(--panel-edge); }
 .dl-list li { border-top: 1px solid var(--line-soft); }
 .dl-list a .ico { color: var(--ink); }
-.toast { border-radius: 999px; }
+/* messages: big, high-contrast, with a mark; problems are red and stay until tapped or 8 s */
+.toast {
+  display: flex; align-items: center; gap: 10px; border-radius: 22px; padding: 12px 18px 12px 14px;
+  width: max-content; max-width: min(calc(100vw - 24px), 520px); opacity: 1;
+  font-weight: 600; font-size: .95rem; line-height: 1.4; z-index: 60; cursor: pointer;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 12%, transparent), 0 16px 40px -10px rgba(0,0,0,.5);
+  animation: toast-up .35s cubic-bezier(.2,1.4,.4,1);
+}
+.toast::before {
+  content: "\2713"; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--ink); font-size: .8rem; font-weight: 800;
+}
+.toast.err { background: #b3261e; color: #fff; box-shadow: 0 0 0 4px rgba(179,38,30,.25), 0 16px 40px -10px rgba(0,0,0,.5); }
+.toast.err::before { content: "!"; background: #fff; color: #b3261e; }
+@keyframes toast-up { from { opacity: 0; transform: translate(-50%, 14px) scale(.92); } }
+@keyframes toast-down { from { opacity: 0; transform: translate(-50%, -14px) scale(.92); } }
+/* the note under Create: a problem or a question is boxed, not small grey text */
+.create-note.err { color: var(--danger); background: var(--danger-soft); border: 1px solid var(--danger-line); border-radius: 14px; padding: 8px 12px; font-weight: 600; }
+.create-note.confirm { font-weight: 600; }
 
 /* the website already has a header; the help link sits beside the first step */
 .step h2 .help-link { margin-left: auto; font-family: var(--text); font-size: .88rem; font-weight: 500; }
@@ -169,16 +196,53 @@ body { height: 100vh; }
 }
 .boot-note[hidden] { display: none; }
 
-/* phones and narrow windows: the panels stack */
+/* phones and narrow windows.  The order is: 1 upload, then the preview, then the settings,
+   with Create pinned to the bottom of the screen.  That way the picture sits right under the
+   clip, every setting is a short scroll from the preview it changes, and Create is always in reach. */
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  .panel { border-right: var(--panel-edge); border-bottom: var(--panel-edge); padding: 18px 16px 0; }
-  .create { margin: 0 -16px; padding: 12px 16px 14px; }
-  .stage { padding: 20px 16px 28px; }
+  body { font-size: 14px; }
+  .layout { display: flex; flex-direction: column; gap: 10px; padding: 0 0 4px; background: var(--paper); }
+  .panel { display: contents; }
+  .step, .stage { background: var(--surface); border-radius: 22px; border: var(--panel-edge); }
+  #step1 { order: 1; padding: 14px 14px 12px; }
+  .stage { order: 2; padding: 14px 12px 14px; overflow: visible; }
+  #step2 { order: 3; padding: 14px 14px 10px; border-top: 0; }
+  .create {
+    order: 4; position: sticky; bottom: 0; z-index: 8; margin: 0; padding: 10px 12px 12px;
+    border-radius: 22px 22px 18px 18px; background: var(--surface);
+    box-shadow: 0 -10px 26px -12px rgba(0,0,0,.35), 0 0 0 1px var(--line);
+  }
+  .create .primary { padding: 12px; }
+  /* before a clip is loaded, and in the editor (which has its own Download button), Create
+     does not need to follow the screen and would only cover the work */
+  .layout:has(#welcome:not([hidden])) .create, .layout:has(#editView:not([hidden])) .create { position: relative; box-shadow: 0 0 0 1px var(--line); }
+  .create-note { margin-top: 6px; font-size: .82rem; }
+  .step h2 { font-size: 1.1rem; margin-bottom: 10px; }
+  .step + .step { padding-top: 14px; }
+
+  .welcome { margin: 0; }
+  .welcome h1 { font-size: 1.45rem; margin: 10px 0 6px; }
+  .welcome p { font-size: .92rem; margin: 0 0 8px; }
+  .welcome .first-steps { font-size: .86rem; margin: 6px 0 0; gap: 4px; }
+  .welcome .strip.demo { max-width: 240px; }
+
+  .view-head { margin-bottom: 8px; gap: 8px; }
+  .view-head h2 { font-size: 1.1rem; }
+  /* the two pictures stay side by side, so one screen shows the original, the result and the slider */
+  .pair { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .frame { height: min(30vh, 260px); border-radius: 16px; }
+  .pair figcaption { font-size: .8rem; margin-top: 4px; }
+  .scrub { margin-top: 8px; gap: 8px; }
+  .tipcard { padding: 10px 8px 10px 12px; }
+  .tipcard p { font-size: .84rem; }
+  .canvas-wrap { height: 46vh; }
+
+  .toast { bottom: auto; top: 10px; animation-name: toast-down; }
+  .boot-note { bottom: auto; top: 10px; border-radius: 18px; box-shadow: 0 0 0 1px var(--line), 0 12px 32px -14px rgba(0,0,0,.35); }
 }
 
-/* advice boxes: rounded wells, no coloured side bar */
-.tip { border-left: 0; background: var(--well); border: var(--well-edge); padding: 10px 14px; }
+/* advice about the clip: amber so it stands out from the settings around it */
+.tip { border-left: 0; background: var(--warn-soft); color: var(--warn-ink); border: 1px solid var(--warn-line); padding: 10px 14px; border-radius: 16px; font-weight: 500; }
 .tipcard { background: var(--well); border: var(--well-edge); padding: 12px 10px 12px 16px; }
 .popover { border-radius: 24px; border: var(--panel-edge); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
 :root[data-theme="dark"] .popover { border: 1px solid var(--line); }

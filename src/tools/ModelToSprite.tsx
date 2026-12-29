@@ -284,14 +284,14 @@ export default function ModelToSprite() {
   const sliders = 'grid grid-cols-[4.6rem_minmax(0,1fr)_2.4rem_2.25rem] items-center gap-x-2 gap-y-2 text-sm'
   const graded = grade.saturation !== 1 || grade.contrast !== 1 || grade.brightness !== 1 || grade.hue !== 0
   const panel = 'card relative min-h-0'
-  const panelInner = 'flex flex-col gap-5 p-5 lg:absolute lg:inset-0 lg:overflow-y-auto'
+  const panelInner = 'flex flex-col gap-5 p-4 sm:p-5 lg:absolute lg:inset-0 lg:overflow-y-auto'
 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-[16rem_minmax(0,1fr)_21rem]">
         {/* the 3D view */}
         <div
-          className="card relative p-2 md:col-span-2 lg:order-2 lg:col-span-1"
+          className={`card relative p-2 md:col-span-2 lg:order-2 lg:col-span-1 ${model ? 'stick-preview' : ''}`}
           onDragOver={(e) => {
             e.preventDefault()
             setOver(true)
@@ -303,7 +303,7 @@ export default function ModelToSprite() {
             open(Array.from(e.dataTransfer.files))
           }}
         >
-          <div className={`checker relative aspect-square w-full overflow-hidden rounded-[22px] ${over ? 'ring-4 ring-rust' : ''}`}>
+          <div className={`checker relative aspect-square w-full overflow-hidden rounded-[22px] ${model ? 'stick-square' : ''} ${over ? 'ring-4 ring-rust' : ''}`}>
             <div ref={host} className="absolute inset-0" aria-label="3D preview. Drag to turn the camera, scroll to zoom." role="img" />
 
             {!model && (

@@ -43,29 +43,30 @@ export default function ToolPage() {
 
   return (
     <>
-      <section className="page pb-6 pt-6 sm:pb-8 sm:pt-14">
+      <section className="page pb-3 pt-3 sm:pb-8 sm:pt-14">
         <Breadcrumbs items={[['Home', '/'], ['Tools', '/tools'], [cat.name, `/tools/category/${cat.slug}`], [tool.name, `/tools/${tool.slug}`]]} />
-        <div className={`mt-6 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8 accent-${cat.accent}`}>
+        <div className={`mt-3 flex flex-col gap-6 sm:mt-6 sm:flex-row sm:items-center sm:gap-8 accent-${cat.accent}`}>
           <span className="relative hidden h-28 w-28 flex-none items-center justify-center text-[var(--accent-on)] sm:flex">
             <Shape kind="burst" fill="var(--accent-dim)" spin className="absolute inset-0 h-full w-full" />
             <Icon className="relative h-11 w-11" strokeWidth={1.8} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <h1 className="title">{toolTitle(tool)}</h1>
-            <p className="lead measure mt-4">{tool.description}</p>
+            {/* on phones the intro is cut to two lines, so the tool starts on the first screen */}
+            <p className="lead measure mt-2 line-clamp-2 sm:mt-4 sm:line-clamp-none">{tool.description}</p>
           </div>
         </div>
         <div className="mt-6 hidden flex-wrap items-center gap-2 sm:flex">{chips}</div>
       </section>
 
-      <section aria-label={tool.name} className={wide ? `mx-auto w-full ${tool.widget.kind === 'model-to-sprite' ? 'max-w-[92rem]' : 'max-w-[100rem]'} px-2 pb-3 sm:px-4 sm:pb-4` : 'page pb-8'}>
+      <section aria-label={tool.name} className={wide ? `mx-auto w-full ${tool.widget.kind === 'model-to-sprite' ? 'max-w-[92rem]' : 'max-w-[100rem]'} px-2 pb-3 sm:px-4 sm:pb-4` : 'page pb-6 sm:pb-8'}>
         <ToolWidget tool={tool} />
       </section>
 
       <div className="page flex flex-wrap items-center gap-2 pb-4 sm:hidden">{chips}</div>
 
       <div className="page">
-        <section id="how-to" aria-labelledby="how-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
+        <section id="how-to" aria-labelledby="how-heading" className="grid gap-6 pt-10 sm:gap-8 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
           <div>
             <h2 id="how-heading" className="heading">How to use the {toolTitle(tool)}</h2>
           </div>
@@ -77,12 +78,12 @@ export default function ToolPage() {
         </section>
 
         {tool.features && (
-          <section aria-labelledby="features-heading" className="pt-16 sm:pt-24">
+          <section aria-labelledby="features-heading" className="pt-12 sm:pt-24">
             <h2 id="features-heading" className="heading">What you get</h2>
-            <dl className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3">
               {tool.features.map(([name, text]) => (
                 <div key={name} className="cat-tile min-h-0">
-                  <dt className="text-xl font-medium tracking-tight">{name}</dt>
+                  <dt className="text-lg font-medium tracking-tight sm:text-xl">{name}</dt>
                   <dd className="body mt-2">{text}</dd>
                 </div>
               ))}
@@ -91,7 +92,7 @@ export default function ToolPage() {
         )}
 
         {tool.guide && (
-          <section aria-labelledby="guide-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
+          <section aria-labelledby="guide-heading" className="grid gap-6 pt-12 sm:gap-8 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
             <div>
               <h2 id="guide-heading" className="heading">{tool.guide.title}</h2>
             </div>
@@ -122,7 +123,7 @@ export default function ToolPage() {
           </section>
         )}
 
-        <section aria-labelledby="faq-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
+        <section aria-labelledby="faq-heading" className="grid gap-6 pt-12 sm:gap-8 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:gap-14">
           <h2 id="faq-heading" className="heading">Questions</h2>
           <div>
             {tool.faqs.map((f, i) => (
@@ -137,7 +138,7 @@ export default function ToolPage() {
           </div>
         </section>
 
-        <section aria-labelledby="related-heading" className="grid gap-8 pt-16 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:items-start lg:gap-14">
+        <section aria-labelledby="related-heading" className="grid gap-6 pt-12 sm:gap-8 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:items-start lg:gap-14">
           <div>
             <h2 id="related-heading" className="heading">Related tools</h2>
             <p className="body mt-4 text-[1.05rem]">Hover over one for a quick look.</p>

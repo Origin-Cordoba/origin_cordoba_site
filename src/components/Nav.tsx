@@ -28,11 +28,11 @@ export default function Nav() {
   const mod = useModKey()
 
   return (
-    <header className="sticky top-0 z-50 px-3 pt-4 sm:px-6">
+    <header className="nav-shell sticky top-0 z-50 px-2.5 pt-2 sm:px-6 sm:pt-4">
       <div className="nav-bar glass mx-auto flex max-w-[70rem] items-center gap-2 pl-4 pr-2.5 sm:gap-3 sm:pl-5">
         <Link to="/" className="mr-1 flex min-w-0 items-center gap-2.5 rounded-full" aria-label={`${SITE_NAME}, home`}>
-          <BrandMark className="h-[30px] w-[30px] flex-none" />
-          <span className="truncate text-[1.1rem] font-semibold tracking-tight text-bone">{SITE_NAME}</span>
+          <BrandMark className="h-[26px] w-[26px] flex-none sm:h-[30px] sm:w-[30px]" />
+          <span className="truncate text-[1.02rem] font-semibold tracking-tight text-bone sm:text-[1.1rem]">{SITE_NAME}</span>
         </Link>
 
         <nav aria-label="Main" className="ml-2 hidden items-center gap-1 md:flex">

@@ -69,7 +69,7 @@ export default function Home() {
   return (
     <>
       {/* hero: soft shapes holding tools float around the title */}
-      <section className="hero relative -mt-[calc(var(--nav-h)+1rem)] flex min-h-[min(100svh,58rem)] items-center pb-16 pt-[calc(var(--nav-h)+3rem)]">
+      <section className="hero relative -mt-[calc(var(--nav-h)+1rem)] flex items-center pb-10 pt-[calc(var(--nav-h)+1.5rem)] sm:min-h-[min(100svh,58rem)] sm:pb-16 sm:pt-[calc(var(--nav-h)+3rem)]">
         <div className="hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
         <ToolPebbles />
         {/* clicks pass through the empty sides of this block to the shapes behind it */}

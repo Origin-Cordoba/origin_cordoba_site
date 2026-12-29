@@ -423,7 +423,7 @@ export default function PixelArt() {
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* result */}
-        <figure className="card flex min-w-0 flex-col gap-3 p-4">
+        <figure className="card stick-preview flex min-w-0 flex-col gap-3 p-3 sm:p-4">
           <figcaption className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-baseline gap-3">
               <span className="label m-0">{editing ? 'Edit pixels' : 'Pixel art'}</span>
@@ -442,7 +442,7 @@ export default function PixelArt() {
             <PixelEditor art={art} layer={layer} onChange={() => setRev((r) => r + 1)} />
           ) : (
             <>
-              <div className="checker flex min-h-72 flex-1 items-center justify-center overflow-hidden rounded-[20px] p-4">
+              <div className="checker stick-media flex min-h-72 flex-1 items-center justify-center overflow-hidden rounded-[20px] p-3 sm:p-4">
                 <canvas
                   ref={view}
                   role="img"
@@ -489,7 +489,7 @@ export default function PixelArt() {
         </figure>
 
         {/* settings */}
-        <div className="card space-y-5 p-5">
+        <div className="card space-y-5 p-4 sm:p-5">
           {grid && native && raw && (
             <div className="space-y-2 rounded-[16px] bg-ink-sunk p-3.5 text-sm">
               <p><strong>This is already pixel art.</strong> It is {native.width} × {native.height} pixels, each shown about {grid.sx.toFixed(1)} times bigger. Using its own pixel grid keeps every pixel crisp.</p>

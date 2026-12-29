@@ -11,7 +11,7 @@ export default function SpriteSheetMaker() {
         title="Sprite Sheet Maker"
         data-follow-theme
         allow="clipboard-write"
-        className="block h-[calc(100dvh-var(--nav-h)-2rem)] min-h-[560px] w-full border-0 bg-transparent"
+        className="block h-[calc(100dvh-var(--nav-h)-var(--bottom-h)-1rem)] min-h-[500px] w-full border-0 bg-transparent md:h-[calc(100dvh-var(--nav-h)-2rem)] md:min-h-[560px]"
       />
       <p className="mt-2 px-1 text-right text-sm">
         <a href={APP_URL} target="_blank" rel="noreferrer" className="link">Open in a new tab</a>

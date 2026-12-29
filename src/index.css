@@ -67,7 +67,19 @@
   --lift-hover: 0 2px 6px rgb(28 27 25 / 0.05), 0 22px 44px -18px rgb(28 27 25 / 0.28);
   --shape-1: #f6f5f2;
   --shape-2: #f6f5f2;
+  /* problems and warnings: the one place the site uses colour, so they cannot be missed */
+  --danger-bg: #fdecea;
+  --danger-line: #f1b4ad;
+  --danger-ink: #8c1d18;
+  --warn-bg: #fff4d6;
+  --warn-line: #ecd08a;
+  --warn-ink: #5c4300;
+  --bottom-h: 0px;          /* room the phone bar takes at the bottom (see .bottom-nav) */
   color-scheme: light;
+}
+
+@media (max-width: 767px) {
+  :root { --nav-h: 64px; --bottom-h: 4.6rem; }
 }
 
 :root[data-theme='dark'] {
@@ -116,6 +128,12 @@
   --shadow: rgb(0 0 0 / 0.6);
   --shape-1: #0f0f0f;
   --shape-2: #0f0f0f;
+  --danger-bg: #3b1714;
+  --danger-line: #7a2a23;
+  --danger-ink: #ffb4ab;
+  --warn-bg: #33290f;
+  --warn-line: #6b5420;
+  --warn-ink: #f5d38a;
   color-scheme: dark;
 }
 
@@ -128,6 +146,7 @@
 
 @layer base {
   html {
+    font-size: 15px;
     scroll-behavior: smooth;
     scroll-padding-top: calc(var(--nav-h) + 16px);
     -webkit-text-size-adjust: 100%;
@@ -162,6 +181,11 @@
   }
 
   input, select, textarea, button { font: inherit; color: inherit; }
+  @media (max-width: 639px) { html { font-size: 14.5px; } }
+  /* phones zoom into any text box under 16px when it is tapped: keep boxes at 16px there */
+  @media (pointer: coarse) {
+    input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'], [type='file']), select, textarea { font-size: max(16px, 1em); }
+  }
 
   kbd {
     font-family: var(--font-body);
@@ -196,14 +220,14 @@
   .band { background: transparent; }
 
   /* ------------------------------------------------------------ type */
-  .display { font-size: clamp(3rem, 1.5rem + 5.6vw, 6.25rem); line-height: 1; font-weight: 450; letter-spacing: -0.05em; }
-  .title { font-size: clamp(2.5rem, 1.5rem + 3.8vw, 4.5rem); line-height: 1.02; font-weight: 460; letter-spacing: -0.045em; }
-  .heading { font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem); line-height: 1.06; font-weight: 470; letter-spacing: -0.035em; }
-  .subheading { font-size: 1.75rem; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; }
+  .display { font-size: clamp(2.4rem, 1.2rem + 5.6vw, 6rem); line-height: 1; font-weight: 450; letter-spacing: -0.05em; }
+  .title { font-size: clamp(1.85rem, 1.2rem + 3.8vw, 4.25rem); line-height: 1.02; font-weight: 460; letter-spacing: -0.045em; }
+  .heading { font-size: clamp(1.6rem, 1.1rem + 2.2vw, 3rem); line-height: 1.06; font-weight: 470; letter-spacing: -0.035em; }
+  .subheading { font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.75rem); line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; }
   /* small section labels, like "Categories" in Android's Files app */
   .label-lg { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.005em; color: var(--color-bone); }
-  .statement { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.4rem); line-height: 1.12; font-weight: 450; letter-spacing: -0.035em; }
-  .lead { font-size: 1.2rem; line-height: 1.55; color: var(--color-bone-dim); }
+  .statement { font-size: clamp(1.6rem, 1.1rem + 2.6vw, 3.2rem); line-height: 1.12; font-weight: 450; letter-spacing: -0.035em; }
+  .lead { font-size: clamp(1rem, 0.94rem + 0.4vw, 1.2rem); line-height: 1.55; color: var(--color-bone-dim); }
   .body { color: var(--color-bone-dim); line-height: 1.65; }
   .eyebrow-count { font-family: var(--font-body); font-weight: 500; font-size: 0.8em; color: var(--color-bone-dim); }
 
@@ -213,9 +237,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    min-height: 3rem;
-    padding: 0.7rem 1.4rem;
-    border-radius: 1.5rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.25rem;
+    border-radius: 1.4rem;
     border: 1px solid transparent;
     font-family: var(--font-display);
     font-weight: 600;
@@ -238,12 +262,12 @@
   .btn-inverse { background: var(--color-bone); color: var(--color-ink); }
   .btn-ghost { color: var(--color-bone-dim); }
   .btn-ghost:hover:not(:disabled) { color: var(--color-bone); background: var(--color-ink-raised); }
-  .btn-sm { min-height: 2.5rem; padding: 0.5rem 1rem; font-size: 0.875rem; border-radius: 1.25rem; }
+  .btn-sm { min-height: 2.3rem; padding: 0.45rem 0.95rem; font-size: 0.875rem; border-radius: 1.15rem; }
   .btn-sm:hover:not(:disabled) { border-radius: 12px; }
 
   .icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 2.75rem; height: 2.75rem; flex: none;
+    width: 2.6rem; height: 2.6rem; flex: none;
     border-radius: 50%; border: 0;
     background: var(--color-ink-raised);
     color: var(--color-bone);
@@ -255,7 +279,7 @@
 
   .field {
     width: 100%;
-    min-height: 3rem;
+    min-height: 2.75rem;
     border-radius: 16px;
     border: 1px solid var(--color-ink-line-strong);
     background: var(--color-field);
@@ -314,8 +338,9 @@
   /* ------------------------------------------------------------ surfaces */
   .card {
     background: var(--color-ink-raised);
-    border-radius: 28px;
+    border-radius: 26px;
   }
+  @media (max-width: 639px) { .card { border-radius: 22px; } }
   .tile {
     position: relative;
     background: var(--color-ink-raised);
@@ -392,14 +417,33 @@
 
   /* toasts */
   .toast {
-    position: fixed; left: 50%; bottom: 1.25rem; z-index: 80;
+    position: fixed; left: 50%; bottom: 1.5rem; z-index: 80;
     transform: translateX(-50%);
-    display: flex; align-items: center; gap: 0.5rem;
-    padding: 0.8rem 1.25rem; border-radius: 999px;
+    display: flex; align-items: center; gap: 0.6rem;
+    max-width: min(92vw, 30rem);
+    padding: 0.85rem 1.35rem; border-radius: 999px;
     background: var(--color-bone); color: var(--color-ink);
-    font-size: 0.9rem; font-weight: 600;
-    box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.45);
+    font-size: 0.95rem; font-weight: 600; line-height: 1.35;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-bone) 14%, transparent), 0 16px 40px -10px rgb(0 0 0 / 0.55);
     animation: toast-in 0.4s var(--ease-spring);
+  }
+  @media (max-width: 767px) {
+    .toast { bottom: auto; top: calc(var(--nav-h) + 0.4rem); animation-name: toast-in-top; }
+  }
+  /* a problem the person has to act on: red, with an icon, never a grey box */
+  .error-note {
+    display: flex; align-items: flex-start; gap: 0.65rem;
+    border: 1px solid var(--danger-line); border-radius: 18px;
+    background: var(--danger-bg); color: var(--danger-ink);
+    padding: 0.8rem 1rem; font-size: 0.92rem; font-weight: 500; line-height: 1.45;
+    animation: note-in 0.45s var(--ease-spring);
+  }
+  .error-note svg { flex: none; margin-top: 0.1rem; }
+  .warn-note {
+    display: flex; align-items: flex-start; gap: 0.65rem;
+    border: 1px solid var(--warn-line); border-radius: 18px;
+    background: var(--warn-bg); color: var(--warn-ink);
+    padding: 0.75rem 1rem; font-size: 0.9rem; line-height: 1.45;
   }
 
   /* ------------------------------------------------------------ grouped lists
@@ -536,12 +580,14 @@
 
   /* the phone bar at the bottom */
   .bottom-nav {
-    position: fixed; left: 0.75rem; right: 0.75rem; bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 55;
+    position: fixed; left: 0.6rem; right: 0.6rem; bottom: max(0.6rem, env(safe-area-inset-bottom)); z-index: 55;
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-    padding: 0.5rem 0.25rem; border-radius: 30px;
+    padding: 0.4rem 0.25rem; border-radius: 26px;
+    transition: transform 0.35s var(--ease-out), opacity 0.25s ease;
   }
-  .bottom-item { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 0.72rem; font-weight: 500; color: var(--color-bone); }
-  .bottom-pill { display: flex; height: 2rem; width: 3.5rem; align-items: center; justify-content: center; border-radius: 999px; transition: background-color 0.3s ease, width 0.35s var(--ease-shape); }
+  .bottom-nav[data-hidden='true'] { transform: translateY(calc(100% + 1rem)); opacity: 0; pointer-events: none; }
+  .bottom-item { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-size: 0.68rem; font-weight: 500; color: var(--color-bone); }
+  .bottom-pill { display: flex; height: 1.85rem; width: 3.25rem; align-items: center; justify-content: center; border-radius: 999px; transition: background-color 0.3s ease, width 0.35s var(--ease-shape); }
   .bottom-item[aria-current='page'] .bottom-pill { background: var(--color-bone); color: var(--color-ink); }
 
   .tool-tip {
@@ -597,9 +643,37 @@
   }
   .faq[open] .faq-icon { transform: rotate(45deg); border-radius: 14px; }
   .faq p { margin: 0 1.5rem 1.4rem; color: var(--color-bone-dim); line-height: 1.65; max-width: 42rem; }
+  @media (max-width: 639px) {
+    .faq summary { padding: 0.95rem 1rem 0.95rem 1.15rem; font-size: 1rem; }
+    .faq p { margin: 0 1.15rem 1.1rem; }
+    .steps > li { padding: 0.95rem 1.1rem 0.95rem 1rem; font-size: 0.98rem; gap: 0.85rem; }
+    .steps > li::before { width: 2.1rem; height: 2.1rem; margin-top: -0.2rem; }
+    .tool-row, .seg-row { padding: 0.8rem 0.95rem 0.8rem 0.85rem; gap: 0.85rem; }
+    .tool-row .row-icon, .row-icon { width: 2.6rem; height: 2.6rem; }
+    .guide li { padding: 0.75rem 0.95rem; font-size: 0.97rem; }
+    .guide p:not(.lead) { font-size: 1rem; }
+    .cat-tile { padding: 1.1rem 1.15rem 1rem; min-height: 8rem; }
+  }
+  /* phones: a tool's preview stays in view at the top while its settings scroll under it,
+     so every change can be seen without scrolling back up */
+  @media (max-width: 1023px) {
+    .stick-preview {
+      position: sticky !important; top: calc(var(--nav-h) + 0.3rem); z-index: 20; align-self: start;
+      box-shadow: 0 14px 30px -18px var(--shadow), 0 0 0 1px var(--glass-line);
+    }
+    .stick-preview .stick-media { min-height: 0 !important; max-height: 36vh; }
+    .stick-preview .stick-media > :is(canvas, img) { max-height: calc(36vh - 1.5rem) !important; }
+    .stick-preview .stick-square { width: min(100%, 36vh); margin-inline: auto; }
+  }
 
   /* the floating navigation */
-  .nav-bar { height: 4rem; border-radius: 999px; }
+  /* the strip above the floating header hides what scrolls under it */
+  .nav-shell::before {
+    content: ''; position: absolute; inset: 0 0 auto 0; height: calc(100% - 1.6rem); z-index: -1; pointer-events: none;
+    background: linear-gradient(var(--color-ink) 40%, transparent);
+  }
+  .nav-bar { height: 3.6rem; border-radius: 999px; }
+  @media (max-width: 767px) { .nav-bar { height: 3.2rem; } }
   .nav-link { padding: 0.55rem 1rem; border-radius: 999px; font-size: 0.95rem; font-weight: 500; transition: background-color 0.2s ease; }
   .nav-link:hover { background: var(--hover); }
   .nav-link[aria-current='page'] { background: var(--color-ink-raised); }
@@ -612,6 +686,8 @@
 /* ------------------------------------------------------------ motion */
 @keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px) scale(0.9); } }
+@keyframes toast-in-top { from { opacity: 0; transform: translate(-50%, -12px) scale(0.9); } }
+@keyframes note-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes pop { 40% { transform: scale(1.35); } }
 @keyframes fade-in { from { opacity: 0; } }

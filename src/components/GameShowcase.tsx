@@ -23,7 +23,7 @@ export default function GameShowcase({ game, as: H = 'h3' }: { game: Game; as?: 
   const released = game.status === 'released'
   return (
     <article
-      className="group relative flex min-h-[34rem] flex-col justify-end overflow-hidden rounded-[44px] bg-ink-raised p-3 sm:min-h-[38rem] sm:p-6"
+      className="group relative flex min-h-[28rem] flex-col justify-end overflow-hidden rounded-[44px] bg-ink-raised p-3 sm:min-h-[38rem] sm:p-6"
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => {
         setHover(false)
