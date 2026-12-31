@@ -141,7 +141,7 @@ export default function ToolPage() {
         <section aria-labelledby="related-heading" className="grid gap-6 pt-12 sm:gap-8 sm:pt-24 lg:grid-cols-[5fr_7fr] lg:items-start lg:gap-14">
           <div>
             <h2 id="related-heading" className="heading">Related tools</h2>
-            <p className="body mt-4 text-[1.05rem]">Hover over one for a quick look.</p>
+            <p className="body mt-4 text-[1.05rem]">On a computer, hover over one for a quick look.</p>
             <Link to={`/tools/category/${cat.slug}`} className="btn btn-outline btn-sm mt-6">
               More in {cat.name}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

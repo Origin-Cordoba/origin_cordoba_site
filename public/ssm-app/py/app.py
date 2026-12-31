@@ -7,7 +7,7 @@ to put it online.  The app is served by waitress, a production web server, when 
 installed, otherwise by Flask's own server.
 
 Flow used by the page:
-  POST /upload            store a clip once, analyse its loop      -> clip id
+  POST /upload            store a clip once, analyse its loop and camera -> clip id
   POST /analyze           the loop again with the page's loop settings
   GET  /clip/<id>/frame/N original frame N as PNG (for the preview and eyedropper)
   POST /preview           cut-out of one frame with the current settings
@@ -426,7 +426,7 @@ def upload():
         if len(frames) > MAX_SHEET_SOURCE_FRAMES:
             raise UserError(f"This clip has {len(frames)} frames. The limit is "
                             f"{MAX_SHEET_SOURCE_FRAMES}; trim it to one or two loops")
-        info = analyze_clip(frames, durations)
+        info = analyze_clip(frames, durations, camera=True)
         return jsonify(clip=clip, name=meta["name"], meta=meta, analysis=info,
                        frame_url=f"/clip/{clip}/frame/")
     except Exception as e:
@@ -443,10 +443,14 @@ def analyze():
         holds = form.get("collapse_holds", "auto")
         if holds not in ("auto", "1", "0"):
             raise UserError(f"Unknown repeated-frames option '{holds}'")
+        frame_range = _range(form, len(frames))
+        # the camera check is redone only for a chosen part of the clip (the whole clip's
+        # answer came with the upload)
         return jsonify(analysis=analyze_clip(frames, durations,
                                              loop_detect=form.get("loop_detect", "1") == "1",
                                              collapse_holds={"1": True, "0": False}.get(holds),
-                                             frame_range=_range(form, len(frames))))
+                                             frame_range=frame_range,
+                                             camera=bool(frame_range)))
     except Exception as e:
         return _error(e)
 

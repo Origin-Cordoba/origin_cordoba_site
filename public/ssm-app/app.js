@@ -204,6 +204,19 @@
     updateSizeHint();
   }
 
+  // The cut-out and the loop finder expect a still camera: say so when the scenery moves
+  // (a pan, a zoom or a shaky hand), before anything is built.
+  function cameraTip(cam) {
+    const box = $('#cameraTip');
+    const moving = !!cam && cam.kind === 'moving';
+    box.hidden = !moving;
+    if (moving) {
+      box.textContent = 'The camera seems to move in this clip (it pans, zooms or shakes). ' +
+        'This tool works best with a still camera, so the sheet may come out messy. ' +
+        'Choose AI under Background, which copes best with moving scenery, and check the preview before you download. ' +
+        'If part of the clip is steady, use just that part: set its first and last frame under Advanced settings, Loop and timing.';
+    }
+  }
   function loopText(a) {
     const L = a.loop, n = a.cycle_length;
     const first = +$('#rangeFirst').value, last = +$('#rangeLast').value;
@@ -242,6 +255,7 @@
         if (ctl !== analyzeCtl || !S.clip) return;
         S.clip.analysis = j.analysis;
         $('#clipLoop').textContent = loopText(j.analysis);
+        cameraTip(j.analysis.camera || S.clip.cameraFull);
         updateFramesLimit(false);
       } catch (e) {
         if (e.name !== 'AbortError') toast(e.message, 'err');
@@ -305,6 +319,8 @@
     setImg($('#clipThumb'), frameUrl(0));
     ['#rangeFirst', '#rangeLast'].forEach((id) => { $(id).value = ''; $(id).max = String(m.frame_count); });
     $('#clipLoop').textContent = loopText(a);
+    S.clip.cameraFull = a.camera;
+    cameraTip(a.camera);
     $('#clipCard').hidden = false;
     drop.hidden = true;
     $('#sampleBtn').hidden = true;

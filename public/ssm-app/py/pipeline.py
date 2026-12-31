@@ -141,13 +141,29 @@ def _clip_range(frame_range, n):
     return a - 1, b
 
 
-def analyze_clip(frames, durations, loop_detect=True, collapse_holds=None, frame_range=None):
+def analyze_clip(frames, durations, loop_detect=True, collapse_holds=None, frame_range=None,
+                 camera=False):
     """What the page shows after an upload: loop, merged holds, how many frames a sheet
-    can hold."""
+    can hold, and (with camera=True) whether the camera moves."""
     cycle, cycle_ms, loop, notes, merged, _ = prepare_cycle(frames, durations, loop_detect,
                                                             collapse_holds, frame_range)
-    return dict(loop=loop, merged=merged, notes=notes, cycle_length=len(cycle),
+    info = dict(loop=loop, merged=merged, notes=notes, cycle_length=len(cycle),
                 cycle_ms=float(sum(cycle_ms)), source_frames=len(frames))
+    if camera:
+        info["camera"] = _camera(frames, frame_range)
+    return info
+
+
+def _camera(frames, frame_range):
+    """Camera movement in the part of the clip in use (see camera.py)."""
+    from camera import camera_motion
+    if frame_range:
+        a, b = _clip_range(frame_range, len(frames))
+        frames = frames[a:b]
+    try:
+        return camera_motion(frames)
+    except Exception:          # a check that fails must never block the clip
+        return dict(kind="still")
 
 
 PER_FRAME_METHODS = ("flood", "lineart", "grabcut", "ai", "existing", "none")

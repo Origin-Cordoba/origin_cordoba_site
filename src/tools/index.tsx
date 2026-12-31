@@ -12,6 +12,7 @@ const PaletteExtractor = lazy(() => import('./PaletteExtractor'))
 const ColourConverter = lazy(() => import('./ColourConverter'))
 const ModelToSprite = lazy(() => import('./ModelToSprite'))
 const PixelArt = lazy(() => import('./PixelArt'))
+const GorillaTagColours = lazy(() => import('./GorillaTagColours'))
 
 export function WidgetLoading({ tall = false }: { tall?: boolean }) {
   return (
@@ -41,7 +42,7 @@ export default function ToolWidget({ tool }: { tool: Tool }) {
       el = <ImageBatch mode={w.mode} to={w.to} from={w.from} toolName={tool.name} />
       break
     case 'sprite-cutter':
-      el = <SpriteCutter />
+      el = <SpriteCutter gif={w.gif} />
       break
     case 'pixel-scaler':
       el = <PixelScaler />
@@ -60,6 +61,9 @@ export default function ToolWidget({ tool }: { tool: Tool }) {
       break
     case 'pixel-art':
       el = <PixelArt />
+      break
+    case 'gorilla-tag':
+      el = <GorillaTagColours />
       break
   }
   return <Suspense fallback={<WidgetLoading tall={w.kind === 'sprite-sheet-maker' || w.kind === 'model-to-sprite'} />}>{el}</Suspense>

@@ -38,7 +38,8 @@ android/  Copy the mipmap-* folders into app/src/main/res/ (they replace ic_laun
 ios/      Drag AppIcon.appiconset into Assets.xcassets in Xcode (Xcode 14 or later
           makes the smaller sizes from the 1024 px icon). It has no transparency, as
           the App Store requires.
-web/      Favicons and app icons for a website or web app manifest.
+web/      Favicons and app icons for a website or web app manifest. Put favicon.ico
+          in the top folder of the site; browsers look for it there.
 `
 
 export default function AppIcons() {
@@ -115,6 +116,9 @@ export default function AppIcons() {
       entries.push({ name: 'ios/AppIcon.appiconset/AppIcon-1024.png', data: await size(opaque, 1024) })
       entries.push({ name: 'ios/AppIcon.appiconset/Contents.json', data: IOS_CONTENTS })
       for (const [name, n, solid] of WEB) entries.push({ name: `web/${name}`, data: await size(solid ? opaque : base, n) })
+      // favicon.ico for the top folder of a site (16, 32 and 48 px inside one file)
+      const { makeIco } = await import('../lib/ico')
+      entries.push({ name: 'web/favicon.ico', data: await makeIco(await Promise.all([16, 32, 48].map(async (n) => ({ size: n, png: await size(base, n) })))) })
       entries.push({ name: 'README.txt', data: README })
       download(await makeZip(entries), `${baseName(file.name)}-app-icons.zip`)
     } catch {

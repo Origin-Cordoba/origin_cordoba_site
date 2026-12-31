@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileArchive, Minus, Pause, Play, Plus } from 'lucide-react'
+import { FileArchive, Film, Minus, Pause, Play, Plus } from 'lucide-react'
 import { baseName, canvas, download, encode, loadImage } from '../lib/files'
 import { makeZip } from '../lib/zip'
-import { DropZone, ErrorNote, OpenAnother, Spinner } from './shared'
+import { DropZone, ErrorNote, OpenAnother, Segmented, Spinner } from './shared'
 
 /** Runs of non-empty columns (or rows) separated by fully transparent ones. */
 function segments(occupied: boolean[]) {
@@ -75,7 +75,11 @@ function Stepper({ label, value, onChange, min = 1, max = 64 }: { label: string;
   )
 }
 
-export default function SpriteCutter() {
+/** GIF enlargement: small pixel art is hard to see at true size, so it starts bigger. */
+const autoScale = (w: number, h: number) => (Math.max(w, h) <= 48 ? 4 : Math.max(w, h) <= 128 ? 2 : 1)
+
+/** `gif`: the page is about making a GIF, so that download comes first. */
+export default function SpriteCutter({ gif = false }: { gif?: boolean }) {
   const [file, setFile] = useState<File | null>(null)
   const [img, setImg] = useState<ImageBitmap | null>(null)
   const [url, setUrl] = useState('')
@@ -87,6 +91,8 @@ export default function SpriteCutter() {
   const [frame, setFrame] = useState(0)
   const [error, setError] = useState('')
   const [zipping, setZipping] = useState(false)
+  const [gifScale, setGifScale] = useState(0) // 0: chosen from the frame size
+  const [gifMaking, setGifMaking] = useState(false)
   const player = useRef<HTMLCanvasElement>(null)
 
   const open = async (files: File[]) => {
@@ -179,6 +185,28 @@ export default function SpriteCutter() {
     }
   }
 
+  const scaleNow = gifScale || (kept[0] ? autoScale(kept[0].c.width, kept[0].c.height) : 1)
+  const makeGif = async () => {
+    if (!file || !kept.length) return
+    setGifMaking(true)
+    setError('')
+    try {
+      if (kept[0].c.width * scaleNow * kept[0].c.height * scaleNow * kept.length > 400_000_000) throw new Error('big')
+      const { encodeGif } = await import('./pixelart/anim')
+      const frames = kept.map((f) => {
+        const d = f.c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, f.c.width, f.c.height)
+        return { width: d.width, height: d.height, data: d.data, palette: [] }
+      })
+      await new Promise((r) => setTimeout(r))
+      const blob = encodeGif(frames, frames.map(() => Math.round(1000 / fps)), scaleNow)
+      download(blob, `${baseName(file.name)}.gif`)
+    } catch {
+      setError('The GIF could not be made. Try fewer frames or a smaller size.')
+    } finally {
+      setGifMaking(false)
+    }
+  }
+
   if (!img) {
     return (
       <div className="space-y-4">
@@ -199,9 +227,13 @@ export default function SpriteCutter() {
         </label>
         <div className="ml-auto flex flex-wrap gap-2">
           <OpenAnother onFiles={open} label="Open another sprite sheet" />
-          <button type="button" className="btn btn-primary" onClick={zipAll} disabled={!kept.length || zipping}>
+          <button type="button" className={`btn ${gif ? 'btn-ghost' : 'btn-primary'}`} onClick={zipAll} disabled={!kept.length || zipping}>
             {zipping ? <Spinner /> : <FileArchive className="h-4 w-4" aria-hidden="true" />}
             Download {kept.length} frames (.zip)
+          </button>
+          <button type="button" className={`btn ${gif ? 'btn-primary' : 'btn-ghost'}`} onClick={makeGif} disabled={kept.length < 1 || gifMaking}>
+            {gifMaking ? <Spinner /> : <Film className="h-4 w-4" aria-hidden="true" />}
+            Download GIF
           </button>
         </div>
       </div>
@@ -256,6 +288,16 @@ export default function SpriteCutter() {
             </div>
           </div>
           <p className="hint mt-2">Frame {kept.length ? (frame % kept.length) + 1 : 0} of {kept.length}</p>
+          <div className="mt-3">
+            <span className="label">GIF size</span>
+            <Segmented
+              label="GIF size"
+              value={scaleNow}
+              onChange={(v) => setGifScale(v)}
+              options={[1, 2, 4, 8].map((n) => ({ value: n, label: `${n}×` }))}
+            />
+            {kept[0] && <p className="hint mt-1.5">{kept[0].c.width * scaleNow} × {kept[0].c.height * scaleNow} px, plays at the speed above. Pixels stay sharp.</p>}
+          </div>
         </div>
       </div>
       <ErrorNote>{error}</ErrorNote>

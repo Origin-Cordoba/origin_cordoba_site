@@ -76,7 +76,7 @@ export default function ToolLibrary() {
         lead={
           category
             ? category.description
-            : `${tools.length} free tools for game makers and anyone working with images. Hover over a tool to see what goes in and what comes out.`
+            : `${tools.length} free tools for game makers and anyone working with images. On a computer, hover over a tool to see what goes in and what comes out.`
         }
         aside={
           <div className="card flex max-w-sm items-center gap-4 rounded-[28px] p-5">

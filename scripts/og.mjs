@@ -4,6 +4,7 @@
    as the site's main share image (public/og-image.jpg).
 
    Run it again after adding a tool or renaming one:  node scripts/og.mjs
+   (or only for some tools:  node scripts/og.mjs <slug> <slug>)
    It needs Playwright and its Chromium:  npm i -D playwright && npx playwright install chromium */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -105,6 +106,20 @@ function visual(t) {
         ${['#C2622D', 'rgb(194 98 45)', 'hsl(21 62% 47%)', 'Color(0.76, 0.38, 0.18)'].map((s) => `<div class="code">${s}</div>`).join('')}</div>`
     case 'image-converter':
       return `<div class="col gap16">${pill('PNG')}${pill('JPG')}${pill('WebP')}</div>`
+    case 'gif-to-sprite-sheet':
+    case 'video-to-sprite-sheet':
+      // the source format, then the finished sheet
+      return `<div class="col gap16">${pill(t.slug.startsWith('gif') ? 'GIF' : 'MP4')}<div style="transform:rotate(90deg)">${arrow}</div>
+        <div class="row gap8" style="margin-top:0">${[0, 4, 8, 12].map((f) => `<div class="tile">${cell(img.oldman, oldman.cols, oldman.rows, f, 74, 74 * oldman.frameHeight / oldman.frameWidth)}</div>`).join('')}</div></div>`
+    case 'sprite-sheet-to-gif':
+      return `<div class="col gap16"><div class="row gap8" style="margin-top:0">${[0, 4, 8, 12].map((f) => `<div class="tile">${cell(img.oldman, oldman.cols, oldman.rows, f, 74, 74 * oldman.frameHeight / oldman.frameWidth)}</div>`).join('')}</div>
+        <div style="transform:rotate(90deg)">${arrow}</div>${pill('GIF')}</div>`
+    case 'png-to-ico':
+      return `<div class="col gap24"><div class="row gap24" style="align-items:flex-end;margin-top:0">${[128, 64, 32, 16].map((s) => `<img src="${img.logo}" style="width:${s}px;height:${s}px;border-radius:22%;object-fit:cover">`).join('')}</div>${pill('.ico')}</div>`
+    case 'gorilla-tag-color-code-converter':
+      return `<div class="col gap16" style="width:320px;align-items:stretch"><div style="height:150px;border-radius:24px;background:#c67155"></div>
+        <div class="row gap8" style="margin-top:0;justify-content:center">${['7', '4', '3'].map((d) => `<span class="fmt" style="min-width:0;padding:16px 30px;font-size:56px">${d}</span>`).join('')}</div>
+        <div class="code" style="text-align:center">#C67155</div></div>`
   }
   if (t.category === 'image-converters') {
     const [a, b] = t.name.split(' to ')
@@ -144,7 +159,9 @@ const page = (t) => `<!doctype html><html><head><meta charset="utf-8"><style>
 
 const browser = await chromium.launch()
 const tab = await browser.newPage({ viewport: { width: 1200, height: 630 } })
-for (const t of tools) {
+// only some tools:  node scripts/og.mjs png-to-ico svg-to-png
+const only = process.argv.slice(2)
+for (const t of tools.filter((x) => !only.length || only.includes(x.slug))) {
   await tab.setContent(page(t), { waitUntil: 'load' })
   await tab.evaluate(() => Promise.all([document.fonts.ready, window.ready]))
   await tab.screenshot({ path: path.join(out, `${t.slug}.jpg`), type: 'jpeg', quality: 86 })

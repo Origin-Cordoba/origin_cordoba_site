@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Download, FileArchive, Trash, X } from 'lucide-react'
-import type { ImageFormat } from '../data/tools'
-import { baseName, bytes, canvas, download, drawScaled, encode, EXT, formatOf, LABEL, loadImage } from '../lib/files'
+import type { ImageFormat, OutFormat, SourceFormat } from '../data/tools'
+import { baseName, bytes, canvas, download, drawScaled, encode, EXT, formatOf, isSvg, LABEL, loadImage, loadSvg, sourceLabel, typeLabel } from '../lib/files'
+import { makeIco } from '../lib/ico'
 import { makeZip } from '../lib/zip'
 import { DropZone, ErrorNote, Segmented, Spinner } from './shared'
 
@@ -26,8 +27,12 @@ type Item = {
 
 type CompressTo = 'auto' | 'keep' | 'jpeg' | 'webp'
 
+/** Sizes a .ico can hold, and the ones picked at the start (what browsers and Windows use most). */
+const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+const ICO_DEFAULT = [16, 32, 48, 256]
+
 type Options = {
-  format: ImageFormat
+  format: OutFormat
   quality: number
   background: string
   compressTo: CompressTo
@@ -36,12 +41,27 @@ type Options = {
   height: string
   keepRatio: boolean
   percent: number
+  /** SVG files are drawn at their own size times this. */
+  svgScale: number
+  icoSizes: number[]
 }
 
 let nextId = 1
 
+/** One square picture per size (a wide or tall image is centred, with see-through edges),
+    packed into a .ico. */
+async function makeIcon(bmp: ImageBitmap, sizes: number[]) {
+  const side = Math.max(bmp.width, bmp.height)
+  const square = canvas(side, side)
+  square.getContext('2d')!.drawImage(bmp, (side - bmp.width) / 2, (side - bmp.height) / 2)
+  const images = await Promise.all(
+    sizes.map(async (size) => ({ size, png: await encode(drawScaled(square, size, size, size >= 32 || side <= size), 'png') })),
+  )
+  return makeIco(images)
+}
+
 /** Output format for one file under the current options. */
-function targetFormat(mode: Mode, o: Options, src: ImageFormat | null): ImageFormat {
+function targetFormat(mode: Mode, o: Options, src: ImageFormat | null): OutFormat {
   if (mode === 'convert') return o.format
   if (mode === 'resize') return src ?? 'png'
   if (o.compressTo === 'jpeg' || o.compressTo === 'webp') return o.compressTo
@@ -69,10 +89,12 @@ function targetSize(o: Options, w: number, h: number): [number, number] | string
   return okW ? [W, Math.max(1, Math.round((h * W) / w))] : [Math.max(1, Math.round((w * H) / h)), H]
 }
 
-export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; to?: ImageFormat; from?: ImageFormat; toolName: string }) {
+export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; to?: OutFormat; from?: SourceFormat; toolName: string }) {
   const [items, setItems] = useState<Item[]>([])
   const [opts, setOpts] = useState<Options>({
     format: to ?? (from === 'webp' ? 'png' : 'webp'),
+    svgScale: 2,
+    icoSizes: ICO_DEFAULT,
     quality: mode === 'compress' ? 75 : 90,
     background: '#ffffff',
     compressTo: 'auto',
@@ -85,7 +107,7 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
   const [added, setAdded] = useState(0)
   const [zipping, setZipping] = useState(false)
   const [error, setError] = useState('')
-  const bitmaps = useRef(new Map<number, ImageBitmap>())
+  const bitmaps = useRef(new Map<string, ImageBitmap>())
   const run = useRef(0)
   const set = <K extends keyof Options>(k: K, v: Options[K]) => setOpts((o) => ({ ...o, [k]: v }))
 
@@ -104,8 +126,12 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
       if (it) URL.revokeObjectURL(it.thumb)
       return list.filter((x) => x.id !== id)
     })
-    bitmaps.current.get(id)?.close()
-    bitmaps.current.delete(id)
+    for (const [k, b] of bitmaps.current) {
+      if (k === String(id) || k.startsWith(`${id}@`)) {
+        b.close()
+        bitmaps.current.delete(k)
+      }
+    }
   }
   const clear = () => {
     items.forEach((it) => URL.revokeObjectURL(it.thumb))
@@ -136,10 +162,13 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
         if (run.current !== token) return
         setItems((l) => l.map((x) => (x.id === it.id ? { ...x, status: 'working' } : x)))
         try {
-          let bmp = bitmaps.current.get(it.id)
+          // an SVG is drawn afresh at the chosen size, so it stays sharp
+          const svg = isSvg(it.file)
+          const bkey = svg ? `${it.id}@${opts.svgScale}` : String(it.id)
+          let bmp = bitmaps.current.get(bkey)
           if (!bmp) {
-            bmp = await loadImage(it.file)
-            bitmaps.current.set(it.id, bmp)
+            bmp = svg ? await loadSvg(it.file, opts.svgScale) : await loadImage(it.file)
+            bitmaps.current.set(bkey, bmp)
           }
           const src = formatOf(it.file)
           const fmt = targetFormat(mode, opts, src)
@@ -150,6 +179,19 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
             if (typeof size === 'string') throw new Error(size)
             ;[w, h] = size
             if (w * h > 120_000_000) throw new Error('That size is too large for the browser to handle.')
+          }
+          if (fmt === 'ico') {
+            const ico = await makeIcon(bmp, opts.icoSizes)
+            if (run.current !== token) return
+            const big = Math.max(...opts.icoSizes)
+            setItems((l) =>
+              l.map((x) =>
+                x.id === it.id
+                  ? { ...x, status: 'done', w: bmp!.width, h: bmp!.height, out: ico, outName: `${baseName(it.file.name)}.ico`, outW: big, outH: big, error: undefined, key }
+                  : x,
+              ),
+            )
+            continue
           }
           const c = mode === 'resize' ? drawScaled(bmp, w, h) : canvas(w, h)
           if (mode !== 'resize') c.getContext('2d')!.drawImage(bmp, 0, 0)
@@ -223,18 +265,55 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
     }
   }
 
-  const showQuality = mode === 'compress' || (mode === 'convert' && opts.format !== 'png')
-  const formats: ImageFormat[] = ['png', 'jpeg', 'webp']
+  const showQuality = mode === 'compress' || (mode === 'convert' && opts.format !== 'png' && opts.format !== 'ico')
+  // an icon page saves icons only; the others offer the three picture formats
+  const formats: OutFormat[] = to === 'ico' ? ['ico'] : ['png', 'jpeg', 'webp']
+  const anySvg = items.some((i) => isSvg(i.file)) || from === 'svg'
   const anyJpeg = useMemo(() => items.some((i) => targetFormat(mode, opts, formatOf(i.file)) === 'jpeg'), [items, mode, opts])
 
   return (
     <div className="space-y-4">
       {/* options */}
       <div className="card flex flex-wrap items-end gap-x-8 gap-y-5 p-5">
-        {mode === 'convert' && (
+        {mode === 'convert' && formats.length > 1 && (
           <div>
             <span className="label" id="fmt-label">Convert to</span>
-            <Segmented label="Convert to" value={opts.format} onChange={(v) => set('format', v)} options={formats.map((f) => ({ value: f, label: LABEL[f] }))} />
+            <Segmented label="Convert to" value={opts.format} onChange={(v) => set('format', v)} options={formats.map((f) => ({ value: f, label: f === 'ico' ? 'ICO' : LABEL[f] }))} />
+          </div>
+        )}
+        {opts.format === 'ico' && (
+          <fieldset>
+            <legend className="label">Sizes inside the icon</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {ICO_SIZES.map((s) => {
+                const on = opts.icoSizes.includes(s)
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={on}
+                    className="pill px-3.5 py-1.5"
+                    onClick={() => {
+                      const next = on ? opts.icoSizes.filter((x) => x !== s) : [...opts.icoSizes, s].sort((a, b) => a - b)
+                      if (next.length) set('icoSizes', next)
+                    }}
+                  >
+                    {s}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        )}
+        {anySvg && (
+          <div>
+            <span className="label">SVG size</span>
+            <Segmented
+              label="SVG size"
+              value={String(opts.svgScale)}
+              onChange={(v) => set('svgScale', Number(v))}
+              options={[1, 2, 4, 8].map((n) => ({ value: String(n), label: `${n}×` }))}
+            />
           </div>
         )}
         {mode === 'compress' && (
@@ -304,8 +383,9 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
       <DropZone
         onFiles={add}
         compact={items.length > 0}
-        title={from ? `Drop ${LABEL[from]} images here` : undefined}
-        note={from ? 'Other image types work too.' : 'PNG, JPG, WebP, GIF (first frame), BMP and AVIF.'}
+        title={from ? `Drop ${sourceLabel(from)} ${from === 'svg' ? 'files' : 'images'} here` : undefined}
+        note={from ? 'Other image types work too.' : 'PNG, JPG, WebP, SVG, GIF (first frame), BMP and AVIF.'}
+        accept={from === 'svg' ? 'image/svg+xml,.svg,image/*' : 'image/*'}
       />
 
       <ErrorNote>{error}</ErrorNote>
@@ -321,7 +401,8 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-bone" title={it.file.name}>{it.file.name}</p>
                     <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-bone-dim">
-                      {it.w ? `${it.w} × ${it.h}` : formatOf(it.file) ? LABEL[formatOf(it.file)!] : 'Image'}
+                      {typeLabel(it.file) && <span className="font-medium">{typeLabel(it.file)}</span>}
+                      {it.w ? `${it.w} × ${it.h}` : ''}
                       {it.outW && (it.outW !== it.w || it.outH !== it.h) && (
                         <>
                           <ArrowRight className="h-3 w-3" aria-label="to" />
@@ -338,9 +419,12 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
                         <span className="text-bone-dim">{bytes(it.file.size)}</span>
                         <ArrowRight className="mx-1 inline h-3.5 w-3.5 text-bone-dim" aria-label="to" />
                         <span className="font-semibold text-bone">{bytes(it.out.size)}</span>
-                        <span className={`ml-2 text-xs font-semibold ${it.status === 'kept' ? 'text-bone-dim' : saved >= 0 ? 'text-teal-bright' : 'text-rust-glow'}`}>
-                          {it.status === 'kept' ? 'kept original' : saved >= 0 ? `${Math.round(saved * 100)}% smaller` : `${Math.round(-saved * 100)}% larger`}
-                        </span>
+                        {/* a drawing turned into pixels, or a picture into an icon, is not a size saving to compare */}
+                        {!isSvg(it.file) && !it.outName?.endsWith('.ico') && (
+                          <span className={`ml-2 text-xs font-semibold ${it.status === 'kept' ? 'text-bone-dim' : saved >= 0 ? 'text-teal-bright' : 'text-rust-glow'}`}>
+                            {it.status === 'kept' ? 'kept original' : saved >= 0 ? `${Math.round(saved * 100)}% smaller` : `${Math.round(-saved * 100)}% larger`}
+                          </span>
+                        )}
                       </>
                     ) : (
                       <span className="inline-flex items-center gap-2 text-bone-dim"><Spinner /> Working</span>

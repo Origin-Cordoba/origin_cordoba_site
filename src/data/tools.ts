@@ -11,22 +11,33 @@ import {
   Maximize2,
   Box,
   Grid2x2,
+  AppWindow,
+  Clapperboard,
+  Images,
+  Video,
+  Palette,
+  FileImage,
 } from 'lucide-react'
 import { categoryBySlug } from './categories'
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
+/** Formats browsers can open but not save; converter pages can start from these. */
+export type SourceFormat = ImageFormat | 'svg' | 'avif' | 'gif' | 'bmp'
+/** What a converter page saves: a browser image format, or a Windows icon. */
+export type OutFormat = ImageFormat | 'ico'
 
 /** Which interactive widget a tool page shows. Widgets live in src/tools/. */
 export type ToolWidget =
   | { kind: 'sprite-sheet-maker' }
-  | { kind: 'image-batch'; mode: 'convert' | 'compress' | 'resize'; to?: ImageFormat; from?: ImageFormat }
-  | { kind: 'sprite-cutter' }
+  | { kind: 'image-batch'; mode: 'convert' | 'compress' | 'resize'; to?: OutFormat; from?: SourceFormat }
+  | { kind: 'sprite-cutter'; gif?: boolean }
   | { kind: 'pixel-scaler' }
   | { kind: 'app-icons' }
   | { kind: 'palette' }
   | { kind: 'colour-converter' }
   | { kind: 'model-to-sprite' }
   | { kind: 'pixel-art' }
+  | { kind: 'gorilla-tag' }
 
 export type Faq = { q: string; a: string }
 
@@ -218,6 +229,189 @@ function pair(from: ImageFormat, to: ImageFormat, added: string, featured?: numb
       ...PAIR_PAGES[`${from}-${to}`].faqs,
     ],
   }
+}
+
+/** Converter pages that start from a format browsers can open but not save (SVG, AVIF,
+    GIF, BMP).  Each has its own guide, so the page answers what people ask about that pair. */
+function fromFormat(): Tool[] {
+  type Page = {
+    from: SourceFormat
+    to: ImageFormat
+    seoTitle: string
+    description: string
+    peek: string
+    keywords: string[]
+    steps?: string[]
+    faqs: Faq[]
+    guide: Guide
+  }
+  const pages: Page[] = [
+    {
+      from: 'svg',
+      to: 'png',
+      seoTitle: 'SVG to PNG Converter: Sharp at Any Size, Free Online',
+      description: 'Convert SVG to PNG online for free, at 1x to 8x size so it stays sharp. Keeps transparency, converts many files at once. Runs in your browser, no upload.',
+      peek: 'The drawing is redrawn at the size you choose, so it stays crisp instead of blurry. Transparency is kept.',
+      keywords: ['svg to png', 'convert svg', 'svg converter', 'vector to png', 'svg to png high resolution', 'svg to png transparent', 'icon svg to png'],
+      steps: ['Drop your SVG files on the box, or press "Choose images".', 'Pick a size: 1x is the size the SVG asks for, 2x to 8x draw it larger and still sharp.', 'Download each PNG, or all of them in one .zip.'],
+      faqs: [
+        { q: 'How big will the PNG be?', a: 'At 1x it uses the width and height written in the SVG, or its viewBox if it has none, or 512 pixels if it has neither. 2x doubles that, and so on.' },
+        { q: 'Does the PNG keep the transparent background?', a: 'Yes. Anything the SVG does not paint stays see-through.' },
+        { q: 'Why does my text look different?', a: 'An SVG that uses a font you do not have installed falls back to another font. Convert the text to outlines in your vector program first, or install the font.' },
+      ],
+      guide: {
+        title: 'Turning a vector drawing into pixels',
+        intro: 'An SVG is a set of drawing instructions, so it can be any size. A PNG is a fixed grid of pixels. Choose the size once, when you convert.',
+        sections: [
+          { h: 'Pick the size for where it is going', p: ['For a game sprite or a UI icon, match the size it will be shown at, or twice that for sharp screens. For print or a big banner, use 4x or 8x. Bigger PNGs are larger files, so do not go higher than you need.'] },
+          { h: 'What may not come across', p: ['Animations, scripts and links inside an SVG are dropped: the PNG is one still picture. Images the SVG loads from other websites are left out by the browser for safety, so embed them in the SVG first.'] },
+        ],
+      },
+    },
+    {
+      from: 'svg',
+      to: 'jpeg',
+      seoTitle: 'SVG to JPG Converter: Free, Any Size, No Upload',
+      description: 'Convert SVG to JPG online for free. Choose 1x to 8x size, a background colour for transparent areas and the quality. Many files at once, in your browser.',
+      peek: 'Draws the SVG at the size you choose and fills transparent areas with a background colour, since JPG has no transparency.',
+      keywords: ['svg to jpg', 'svg to jpeg', 'convert svg to jpg', 'vector to jpg', 'svg converter'],
+      steps: ['Drop your SVG files on the box.', 'Pick a size and a background colour for the transparent parts.', 'Download each JPG, or all of them in one .zip.'],
+      faqs: [
+        { q: 'Why is there a white background?', a: 'JPG cannot store transparency, so see-through parts of the SVG are filled with the Background colour. Change it to match where the picture will go, or use SVG to PNG to keep transparency.' },
+        { q: 'Which quality should I use?', a: 'SVGs are usually flat colours and sharp edges, which JPG handles poorly. Use 90 or more and check the edges. PNG is often both sharper and smaller for this kind of art.' },
+      ],
+      guide: {
+        title: 'When JPG is the right choice for an SVG',
+        intro: 'JPG suits photos better than drawings, but some forms, printers and older programs accept nothing else.',
+        sections: [
+          { h: 'Flat colours and edges', p: ['JPG blurs hard edges slightly and can leave faint blocks around text and lines. Higher quality reduces this. If the place you are uploading to accepts PNG, PNG will look better.'] },
+          { h: 'Pick the size first', p: ['As with any SVG conversion, the size is fixed when you convert. Use 2x or more if the picture will be shown large or printed.'] },
+        ],
+      },
+    },
+    {
+      from: 'avif',
+      to: 'png',
+      seoTitle: 'AVIF to PNG Converter: Free, Batch, No Upload',
+      description: 'Convert AVIF to PNG online for free, many files at once. Keeps transparency and opens in every program. Runs in your browser: no upload, no sign-up.',
+      peek: 'Opens AVIF images and saves them as PNG, which every editor and game engine accepts. Transparency is kept.',
+      keywords: ['avif to png', 'convert avif', 'avif converter', 'open avif', 'avif file to png', 'avif to png transparent'],
+      faqs: [
+        { q: 'Why will my program not open AVIF?', a: 'AVIF is a newer format. Browsers show it, but many image editors, game engines and upload forms do not read it yet. PNG works almost everywhere.' },
+        { q: 'Why is the PNG so much bigger?', a: 'AVIF compresses very hard. PNG keeps every pixel exactly, so the same picture takes more space. That is normal.' },
+        { q: 'My browser says it cannot open the file.', a: 'Opening AVIF needs a recent browser. Current Chrome, Edge, Firefox and Safari all read it.' },
+      ],
+      guide: {
+        title: 'Getting AVIF images into programs that refuse them',
+        intro: 'Many pictures saved from websites are now AVIF, because it makes small files. When an editor or engine will not take one, converting to PNG is the simplest fix.',
+        sections: [
+          { h: 'PNG or JPG?', p: ['PNG keeps transparency and every pixel, so it is the safe choice for editing, game art and screenshots. If you only need a photo to open somewhere and want a small file, AVIF to JPG is the better pick.'] },
+          { h: 'Quality cannot come back', p: ['Converting stops further loss, but detail the AVIF already threw away stays lost. Use the best AVIF you have.'] },
+        ],
+      },
+    },
+    {
+      from: 'avif',
+      to: 'jpeg',
+      seoTitle: 'AVIF to JPG Converter: Open AVIF Photos Anywhere',
+      description: 'Convert AVIF to JPG online for free, many files at once. Choose the quality and a background for transparent areas. No upload, runs in your browser.',
+      peek: 'Turns AVIF photos into JPGs that open everywhere, with a quality slider.',
+      keywords: ['avif to jpg', 'avif to jpeg', 'convert avif to jpg', 'avif converter', 'open avif file'],
+      faqs: [
+        { q: 'Which quality should I pick?', a: 'Start at 90. It keeps photos looking the same as the AVIF with a reasonable file size. Go lower only if the file has to fit under an upload limit.' },
+        { q: 'What happens to transparent parts?', a: 'JPG has no transparency, so they are filled with the Background colour, white unless you change it.' },
+      ],
+      guide: {
+        title: 'Why convert AVIF to JPG',
+        intro: 'JPG is the format almost every phone, printer, form and older program understands. Use it when compatibility matters more than the smallest file.',
+        sections: [
+          { h: 'Expect a larger file', p: ['AVIF is usually much smaller than JPG at the same look, so the JPG will often be bigger. That is the price of opening everywhere.'] },
+          { h: 'Location data', p: ['A converted file is written fresh, so camera details and location data that may be stored in the original are not copied into the JPG.'] },
+        ],
+      },
+    },
+    {
+      from: 'gif',
+      to: 'png',
+      seoTitle: 'GIF to PNG Converter: Free, Keeps Transparency',
+      description: 'Convert GIF to PNG online for free, many files at once. Keeps transparency and exact colours. For animated GIFs, the first frame. No upload.',
+      peek: 'Saves each GIF as a PNG with the same colours and transparency. Animated GIFs give their first frame.',
+      keywords: ['gif to png', 'convert gif to png', 'gif converter', 'gif to png transparent', 'gif first frame'],
+      faqs: [
+        { q: 'What about animated GIFs?', a: 'This converter saves the first frame. To keep every frame, use GIF to Sprite Sheet, which puts all the frames on one PNG, or download them as separate PNGs from there.' },
+        { q: 'Will the colours change?', a: 'No. PNG stores every colour a GIF can hold exactly, so the picture looks the same.' },
+      ],
+      guide: {
+        title: 'Moving from GIF to PNG',
+        intro: 'GIF is limited to 256 colours and on-or-off transparency. PNG has neither limit, which makes it the better format for editing a still GIF.',
+        sections: [
+          { h: 'File size', p: ['For flat pixel art and small graphics, PNG is often the same size as the GIF or smaller. For photos saved as GIF, sizes are similar, but the PNG can take more colours once you start editing.'] },
+          { h: 'Every frame', p: ['If you need the frames of an animation for a game, GIF to Sprite Sheet keeps them all and can remove the background as well.'] },
+        ],
+      },
+    },
+    {
+      from: 'bmp',
+      to: 'png',
+      seoTitle: 'BMP to PNG Converter: Smaller Files, No Quality Lost',
+      description: 'Convert BMP to PNG online for free, many files at once. PNG keeps every pixel and is usually far smaller than BMP. Runs in your browser, no upload.',
+      peek: 'PNG is lossless like BMP, so nothing changes in the picture, but the file is usually much smaller.',
+      keywords: ['bmp to png', 'convert bmp', 'bmp converter', 'bitmap to png', 'bmp to png lossless'],
+      faqs: [
+        { q: 'Will I lose quality?', a: 'No. PNG is lossless, so every pixel of the BMP is kept exactly.' },
+        { q: 'How much smaller will it be?', a: 'BMP usually stores every pixel uncompressed, so screenshots and drawings often shrink a lot as PNG. Noisy photos shrink less.' },
+      ],
+      guide: {
+        title: 'Why BMP files are worth converting',
+        intro: 'BMP is an old Windows format that mostly stores pixels without compression. It wastes space and some websites and programs refuse it.',
+        sections: [
+          { h: 'PNG for graphics, JPG for photos', p: ['PNG keeps the picture identical and is the right choice for screenshots, sprites and anything with text. If the BMP is a photo and you only need a small file to share, BMP to JPG makes it smaller still.'] },
+        ],
+      },
+    },
+    {
+      from: 'bmp',
+      to: 'jpeg',
+      seoTitle: 'BMP to JPG Converter: Free Batch Conversion Online',
+      description: 'Convert BMP to JPG online for free, many files at once, with a quality slider. Much smaller files that open anywhere. No upload, no sign-up.',
+      peek: 'Shrinks big BMP photos into JPGs that open everywhere, with a quality slider.',
+      keywords: ['bmp to jpg', 'bmp to jpeg', 'convert bmp to jpg', 'bitmap to jpg', 'bmp converter'],
+      faqs: [
+        { q: 'Is JPG or PNG better for my BMP?', a: 'JPG for photos, when a small file matters most. PNG for screenshots, drawings and text, where JPG would blur the edges.' },
+        { q: 'Which quality should I use?', a: 'Start at 90 for photos. It keeps them looking the same while making the file far smaller than the BMP.' },
+      ],
+      guide: {
+        title: 'Shrinking BMP photos',
+        intro: 'An uncompressed BMP photo can be many megabytes. As a JPG it usually becomes a small fraction of that, with little visible change at good quality.',
+        sections: [
+          { h: 'Check edges and text', p: ['JPG is made for photos. On screenshots or pictures with writing, look closely at the edges after converting. If they look fuzzy, use BMP to PNG instead.'] },
+        ],
+      },
+    },
+  ]
+  const icon: Record<string, LucideIcon> = { svg: FileImage, avif: ArrowRightLeft, gif: ArrowRightLeft, bmp: ArrowRightLeft }
+  return pages.map((p) => {
+    const a = p.from.toUpperCase()
+    const b = NAMES[p.to]
+    return {
+      slug: `${p.from}-to-${SLUG[p.to]}`,
+      name: `${a} to ${b}`,
+      short: `Convert ${a} ${p.from === 'svg' ? 'files' : 'images'} to ${b}, many at once.`,
+      peek: p.peek,
+      takes: a,
+      gives: p.to === 'png' ? b : `${b}, with a quality slider`,
+      seoTitle: p.seoTitle,
+      description: p.description,
+      category: 'image-converters',
+      icon: icon[p.from],
+      keywords: p.keywords,
+      added: '2026-12-31',
+      widget: { kind: 'image-batch', mode: 'convert', from: p.from, to: p.to },
+      steps: p.steps ?? [`Drop your ${a} files on the box, or press "Choose images".`, p.to === 'png' ? `Each file is converted to ${b} straight away.` : 'Set the quality if you want smaller files.', 'Download each file, or all of them in one .zip.'],
+      faqs: [...p.faqs, privacyFaq],
+      guide: p.guide,
+    }
+  })
 }
 
 /** Every tool in the library. Add a tool by adding an entry here and, if it needs a new kind of widget, a component in src/tools/. */
@@ -416,13 +610,13 @@ export const tools: Tool[] = [
     peek: 'Set the columns and rows, check the order in a live preview, then save every frame.',
     takes: 'A sprite sheet image',
     gives: 'Numbered PNG frames in a .zip',
-    seoTitle: "Sprite Sheet Cutter: Split a Sprite Sheet Into Frames",
+    seoTitle: "Sprite Sheet Cutter Online: Split a Sheet Into Frames",
     updated: '2026-12-27',
     description:
       'Cut a sprite sheet into individual PNG frames online. Set the grid, preview the animation and download every frame in a .zip. Free, in your browser.',
     category: 'game-assets',
     icon: Grid3x3,
-    keywords: ['sprite sheet splitter', 'slice', 'split', 'frames', 'unpack', 'animation preview', 'spritesheet'],
+    keywords: ['sprite sheet splitter', 'sprite cutter', 'sprite sheet separator', 'slice', 'split', 'frames', 'unpack', 'animation preview', 'spritesheet'],
     added: '2026-11-21',
     featured: 6,
     badge: 'New',
@@ -563,13 +757,13 @@ export const tools: Tool[] = [
     peek: 'Copies each pixel into a solid block, so edges stay crisp at any size.',
     takes: 'PNG, GIF or any image',
     gives: 'A PNG at 2x to 10x',
-    seoTitle: "Pixel Art Scaler: Upscale Pixel Art Without Blur",
+    seoTitle: "Pixel Art Scaler and Upscaler: Enlarge Without Blur",
     updated: '2026-12-27',
     description:
       'Upscale pixel art without blur. Scale sprites 2x to 10x with nearest-neighbour resizing and download a crisp PNG. Free, in your browser.',
     category: 'game-assets',
     icon: Scaling,
-    keywords: ['upscale', 'nearest neighbor', 'nearest neighbour', 'sprite', 'enlarge', 'resize pixel art', 'crisp'],
+    keywords: ['pixel art upscaler', 'pixel art resizer', 'sprite upscaler', 'upscale', 'nearest neighbor', 'nearest neighbour', 'sprite', 'enlarge', 'resize pixel art', 'crisp'],
     added: '2026-11-21',
     featured: 8,
     widget: { kind: 'pixel-scaler' },
@@ -629,7 +823,7 @@ export const tools: Tool[] = [
     peek: 'Mipmap folders, an Xcode AppIcon set and favicons, all from one square image.',
     takes: 'A square image, 1024 px or more',
     gives: 'Every icon size in a .zip',
-    seoTitle: "App Icon Generator: Every Android, iOS and Web Size",
+    seoTitle: "App Icon Generator Online: Android, iOS and Web Sizes",
     updated: '2026-12-27',
     description:
       'Generate app icons for Android, iOS and the web from one image. Get mipmap folders, an Xcode AppIcon set and favicons in a .zip. Free, in your browser.',
@@ -648,7 +842,7 @@ export const tools: Tool[] = [
     features: [
       ['Android', 'mipmap-mdpi to mipmap-xxxhdpi launcher icons and the 512 px Play Store icon.'],
       ['iOS', 'An AppIcon.appiconset folder with the 1024 px icon and Contents.json, ready for Xcode.'],
-      ['Web', 'Favicons at 16 and 32 px, the 180 px Apple touch icon and 192 and 512 px app icons.'],
+      ['Web', 'A favicon.ico, favicons at 16 and 32 px, the 180 px Apple touch icon and 192 and 512 px app icons.'],
     ],
     faqs: [
       { q: 'Why is there only one iOS size?', a: 'Since Xcode 14, an app icon set needs just the 1024 px image and Xcode makes the smaller sizes itself. The Contents.json in the .zip is set up that way.' },
@@ -907,6 +1101,188 @@ export const tools: Tool[] = [
       { q: 'What do the Unity and Godot values mean?', a: 'Both engines store colours as numbers from 0 to 1. The tool writes them as code you can paste: new Color(r, g, b) for Unity and Color(r, g, b) for Godot.' },
       { q: 'Does it support transparency?', a: 'Yes. Add an alpha value, for example #c2622d80 or rgb(194 98 45 / 50%), and every format includes it.' },
     ],
+  },
+  // pages for one exact search each, using tools above with their own guides
+  ...fromFormat(),
+  {
+    slug: 'png-to-ico',
+    name: 'PNG to ICO',
+    short: 'Turn a PNG into a Windows .ico icon with every size inside.',
+    peek: 'Packs 16 to 256 pixel versions of your picture into one .ico file, transparency included.',
+    takes: 'PNG, JPG, WebP, SVG and more',
+    gives: 'A .ico file with the sizes you pick',
+    seoTitle: 'PNG to ICO Converter: Favicon and Windows Icons, Free',
+    description: 'Convert PNG to ICO online for free. One .ico holds 16, 32, 48 and 256 pixel icons with transparency, for favicons and Windows. No upload.',
+    category: 'image-converters',
+    icon: AppWindow,
+    keywords: ['png to ico', 'ico converter', 'favicon.ico', 'icon converter', 'jpg to ico', 'svg to ico', 'windows icon', 'image to ico'],
+    added: '2026-12-31',
+    widget: { kind: 'image-batch', mode: 'convert', to: 'ico', from: 'png' },
+    steps: [
+      'Drop your PNG (or JPG, WebP or SVG) on the box.',
+      'Pick the sizes the icon should hold. 16, 32, 48 and 256 are picked for you.',
+      'Download the .ico, or several at once in a .zip.',
+    ],
+    faqs: [
+      { q: 'Which sizes should a favicon.ico have?', a: '16 and 32 pixels cover browser tabs and bookmarks, and 48 is used by some Windows views. Adding 256 makes the same file useful as a Windows app or shortcut icon.' },
+      { q: 'Does the icon keep a transparent background?', a: 'Yes. Each size is stored as a PNG inside the .ico, which keeps full transparency.' },
+      { q: 'My picture is not square. What happens?', a: 'It is centred on a square with see-through edges, so nothing is cut off or stretched.' },
+      privacyFaq,
+    ],
+    guide: {
+      title: 'Making a good .ico file',
+      intro: 'An .ico is a small container that holds the same picture at several sizes, so Windows and browsers can pick the sharpest one for each place it appears.',
+      sections: [
+        { h: 'Start big and simple', p: ['Use a square picture of at least 256 by 256 pixels. Thin lines and small text disappear at 16 pixels, so a bold shape or a single letter reads best in a browser tab.'] },
+        { h: 'How the small sizes are made', p: ['From 32 pixels up, the picture is shrunk smoothly. The 16 and 24 pixel versions are shrunk too, which keeps them readable, but for pixel-perfect tab icons it is worth drawing a 16 pixel version by hand and converting that.'] },
+        { h: 'Using it as a favicon', p: ['Put favicon.ico in the top folder of your site. Most browsers look there by themselves. For phones and app shortcuts, the App Icon Generator makes the PNG sizes and web manifest icons as well.'] },
+      ],
+    },
+  },
+  {
+    slug: 'sprite-sheet-to-gif',
+    name: 'Sprite Sheet to GIF',
+    short: 'Turn a sprite sheet into an animated GIF, pixels kept sharp.',
+    peek: 'Cut the sheet into frames, set the speed and size, and download a looping GIF.',
+    takes: 'A sprite sheet image (PNG works best)',
+    gives: 'An animated GIF, or the frames as PNGs',
+    seoTitle: 'Sprite Sheet to GIF Converter: Animate a Sheet Online',
+    description: 'Convert a sprite sheet to an animated GIF online for free. Finds the grid, keeps pixel art sharp at 2x to 8x and keeps transparency. No upload.',
+    category: 'game-assets',
+    icon: Clapperboard,
+    keywords: ['sprite sheet to gif', 'spritesheet to gif', 'animate sprite sheet', 'sprite animation gif', 'png sequence to gif', 'pixel art gif', 'preview sprite sheet'],
+    added: '2026-12-31',
+    widget: { kind: 'sprite-cutter', gif: true },
+    steps: [
+      'Drop your sprite sheet on the box. The grid is guessed for you.',
+      'Fix the columns and rows if needed, and watch the preview play.',
+      'Set the speed and the GIF size, then press Download GIF.',
+    ],
+    faqs: [
+      { q: 'How does it find the frames?', a: 'If the frames are separated by see-through gaps, it counts them. Otherwise it tries square frames in one row or column and common frame sizes like 32, 64 and 128 pixels. You can always set the columns and rows yourself.' },
+      { q: 'Does the GIF keep transparency?', a: 'Yes, but GIF pixels are either fully see-through or fully solid. Soft edges become hard ones, which suits pixel art but can look rough on smooth art.' },
+      { q: 'Why does my GIF have fewer colours?', a: 'A GIF can hold 256 colours. Pixel art usually fits and keeps its exact colours. Richer art is reduced to the best 256.' },
+      { q: 'Can I leave out empty cells at the end of the sheet?', a: 'Yes. "Skip empty frames" is on by default, so blank cells do not become blank frames.' },
+      privacyFaq,
+    ],
+    guide: {
+      title: 'Getting a clean GIF from a sprite sheet',
+      intro: 'A GIF is the easiest way to show an animation on a store page, in a devlog or in a chat, where a sprite sheet would just look like a grid of pictures.',
+      sections: [
+        { h: 'Speed', p: ['Game animations are often drawn for 8 to 12 frames per second. The preview plays at the speed you set, and the GIF uses the same speed. Some browsers slow down GIFs faster than about 50 frames per second, so there is no point going higher.'] },
+        { h: 'Size', p: ['A 32 pixel sprite is tiny on a modern screen. The GIF size buttons enlarge every pixel into a sharp block, 2, 4 or 8 times, instead of blurring it. Small sprites start at 4 times.'] },
+        { h: 'If the frames wobble', p: ['The columns or rows are probably wrong. The orange lines over the sheet show where it is being cut; they should fall between the frames, not through them. The note under the settings warns you when the sheet does not divide evenly.'] },
+      ],
+    },
+  },
+  {
+    slug: 'gif-to-sprite-sheet',
+    name: 'GIF to Sprite Sheet',
+    short: 'Turn an animated GIF into a clean sprite sheet for your game.',
+    peek: 'Reads every GIF frame, finds the loop, removes the background and lines the frames up.',
+    takes: 'An animated GIF',
+    gives: 'A PNG sprite sheet, plus Godot, Unity and Phaser files',
+    seoTitle: 'GIF to Sprite Sheet Converter: Free, With Background Removal',
+    description: 'Convert a GIF to a sprite sheet online for free. Finds the loop, removes the background and exports PNG, Godot, Unity and Phaser files. In your browser.',
+    category: 'game-assets',
+    icon: Images,
+    keywords: ['gif to sprite sheet', 'gif to spritesheet', 'gif to png sprite sheet', 'gif frames to sprite sheet', 'gif sprite sheet converter', 'animated gif to sprite'],
+    added: '2026-12-31',
+    widget: { kind: 'sprite-sheet-maker' },
+    steps: [
+      'Drop your animated GIF on the tool, or try the sample.',
+      'Check the preview: the loop and the background removal are set for you.',
+      'Create the sheet and tidy any frame in the editor if you need to.',
+      'Download the PNG sheet, or files for Godot, Unity or Phaser.',
+    ],
+    faqs: [
+      { q: 'Does a transparent GIF stay transparent?', a: 'Yes. See-through pixels in the GIF stay see-through in the sheet, and no background removal is needed.' },
+      { q: 'My GIF holds some frames longer than others. Is that a problem?', a: 'No. GIFs often repeat a frame by giving it a longer delay. The tool notices held frames and can merge repeats, so the sheet does not waste space on copies.' },
+      { q: 'The GIF has speckled edges. Why?', a: 'GIFs have only 256 colours, so many are dithered: colours are faked with dots. Those dots can cling to the edges after the background is removed. Pick colour to remove under Advanced settings, or erase them in the editor.' },
+      { q: 'Can I use a GIF I found online?', a: 'Only if you are allowed to use it in your game. Converting it does not change who owns the art.' },
+      privacyFaq,
+    ],
+    guide: {
+      title: 'What to know about GIFs as a source',
+      intro: 'GIF is the most common way animations are shared, and it is a decent source for a sprite sheet. Its limits are worth knowing, because they show up in the sheet.',
+      sections: [
+        { h: 'Export the GIF yourself if you can', p: ['If the animation is yours, export it from Aseprite, Krita or Photoshop at its real size, with no resizing and no extra frame skipping. A GIF that has been resized by a website is softer and harder to cut out.'] },
+        { h: 'Frame timing', p: ['Each GIF frame has its own delay. The tool keeps those times, so the speed in the preview matches the GIF. Engines play sheets at one speed, so a GIF with very uneven delays may need its held frames repeated, which the tool can do.'] },
+        { h: 'Plain backgrounds come out cleanest', p: ['A flat colour behind the character is removed by itself. A photo or scenery behind it needs the AI cut-out, and a camera that moves around the character makes a messy sheet, which the tool warns you about.'] },
+      ],
+    },
+  },
+  {
+    slug: 'video-to-sprite-sheet',
+    name: 'Video to Sprite Sheet',
+    short: 'Turn an MP4, WebM or MOV clip into a sprite sheet.',
+    peek: 'Picks the frames from your video, finds the loop and cuts the character out.',
+    takes: 'MP4, WebM or MOV, up to 100 MB',
+    gives: 'A PNG sprite sheet, plus Godot, Unity and Phaser files',
+    seoTitle: 'Video to Sprite Sheet: MP4, WebM and MOV, Free Online',
+    description: 'Convert a video to a sprite sheet online for free. Works with MP4, WebM and MOV: finds the loop, removes the background, exports for Godot, Unity and Phaser.',
+    category: 'game-assets',
+    icon: Video,
+    keywords: ['video to sprite sheet', 'mp4 to sprite sheet', 'webm to sprite sheet', 'mov to sprite sheet', 'video to spritesheet', 'video frames to sprite sheet', 'green screen sprite'],
+    added: '2026-12-31',
+    widget: { kind: 'sprite-sheet-maker' },
+    steps: [
+      'Drop your MP4, WebM or MOV file on the tool.',
+      'If the clip is long, set its first and last frame under Advanced settings, Loop and timing.',
+      'Check the preview, then create the sheet.',
+      'Download the PNG sheet, or files for your engine.',
+    ],
+    faqs: [
+      { q: 'How long can the video be?', a: 'Up to 100 MB. Only one or two loops of the motion are needed, so a few seconds is usually plenty. Use the first and last frame boxes to keep just the part you want.' },
+      { q: 'Can I use a video I recorded on my phone?', a: 'Yes, if the phone stays still. Put it on a stand or lean it against something. The tool warns you when it sees the camera move, because a moving camera makes a messy sheet.' },
+      { q: 'Does a green screen help?', a: 'Yes. A flat, evenly lit green or blue background is the easiest thing to remove. Keep the character from wearing the same colour.' },
+      { q: 'Why does reading my video take a while?', a: 'The browser plays the video in the background to collect its frames. Large, high resolution clips take longer. Keeping the tab in front helps.' },
+      privacyFaq,
+    ],
+    guide: {
+      title: 'Recording a clip that makes a good sprite sheet',
+      intro: 'Video is the easiest source for animations from 3D programs, screen recordings and real footage. A few choices when recording make a big difference to the sheet.',
+      sections: [
+        { h: 'Keep the camera still', p: ['The tool separates the character from the background by what moves and what does not. If the camera pans, zooms or shakes, the background moves too and the cut-out gets confused. A tripod, a stand or a locked camera in your 3D program fixes it.'] },
+        { h: 'Frame rate and length', p: ['Game animations rarely need more than 12 to 24 frames per second. A 60 frames per second recording gives many nearly identical frames, so set fewer frames in the sheet. One full cycle of a walk or a run is enough.'] },
+        { h: 'From a 3D program', p: ['Render the animation on a flat background colour with the camera locked, and export MP4 or WebM. If you have the model itself, the 3D Model to Sprite Sheet tool can record it from up to 8 directions with no video at all.'] },
+      ],
+    },
+  },
+  {
+    slug: 'gorilla-tag-color-code-converter',
+    name: 'Gorilla Tag Color Code Converter',
+    short: 'Turn any colour into a Gorilla Tag code, and any code into a colour.',
+    peek: 'Pick or paste a colour and get the closest three-digit code, or try codes on the sliders.',
+    takes: 'A HEX code, RGB numbers, a colour name or a code',
+    gives: 'The Gorilla Tag code and its exact colour',
+    seoTitle: 'Gorilla Tag Color Code Converter: HEX to Code and Back',
+    description: 'Convert any HEX or RGB colour to a Gorilla Tag color code, or see the colour a code makes. Sliders, popular codes and a random code button. Free.',
+    category: 'colour',
+    icon: Palette,
+    keywords: ['gorilla tag color code', 'gorilla tag colour code', 'gorilla tag color code generator', 'gtag color code', 'gorilla tag hex to code', 'monke color code', 'gorilla tag color picker'],
+    added: '2026-12-31',
+    widget: { kind: 'gorilla-tag' },
+    steps: [
+      'Pick a colour, or paste a HEX code like #7100ff, RGB numbers or a colour name.',
+      'Read the three-digit code: red, green and blue, each from 0 to 9.',
+      'Set those numbers on the colour sliders in the game.',
+    ],
+    faqs: [
+      { q: 'How do Gorilla Tag color codes work?', a: 'A code is three numbers from 0 to 9: how much red, green and blue your monke has. 000 is black, 999 is white, 900 is red and 990 is yellow, because red and green light make yellow.' },
+      { q: 'Why is my colour not exact?', a: 'Each channel has only 10 steps, so there are 1,000 possible colours. The converter picks the nearest one and shows how far off it is. Very dark or subtle shades are the hardest to match.' },
+      { q: 'How does the converter turn a code into a colour?', a: 'It treats each step as one ninth of full brightness, so 9 means full and 4 means 4 ninths. The colour in the game can still look a little different, because lighting and the headset screen change how it appears.' },
+      { q: 'Is this an official Gorilla Tag tool?', a: 'No. It is a free fan tool and is not made by or connected to Another Axiom.' },
+    ],
+    guide: {
+      title: 'Finding the code for the colour you want',
+      intro: 'Gorilla Tag asks for colours as three sliders instead of a colour picker, so matching a colour you have in mind takes some arithmetic. The converter does it for you.',
+      sections: [
+        { h: 'Reading a code', p: ['The first number is red, the second green and the third blue. Mixing light works differently from mixing paint: red plus green makes yellow, red plus blue makes purple and pink, and all three at full make white.'] },
+        { h: 'Copying a friend or a streamer', p: ['If you know their code, type it in the code box to see the colour. If you only have a screenshot, pick the colour from it with any colour picker, paste the HEX code here, and use the code it gives. Lighting in the screenshot can shift it by a step.'] },
+        { h: 'Getting close on dark colours', p: ['The jump from 0 to 1 is bigger to the eye than the jump from 8 to 9, so dark colours are the hardest to match. Try the codes one step either side on the sliders and compare the two squares.'] },
+      ],
+    },
   },
 ]
 
