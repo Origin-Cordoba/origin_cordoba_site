@@ -3,7 +3,7 @@
 export const SITE_NAME = 'Origin Córdoba'
 
 /** Where people write to about the tools. */
-export const EMAIL = 'originthulium@gmail.com'
+export const EMAIL = 'origincordoba@gmail.com'
 
 /** The sister site: games by the same people. Update the address if it gets its own domain. */
 export const SISTER = {
