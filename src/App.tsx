@@ -15,6 +15,7 @@ import ToolPage from './pages/ToolPage'
 import Packs from './pages/Packs'
 import PackPage from './pages/PackPage'
 import NotFound from './pages/NotFound'
+import EmbedPage from './pages/EmbedPage'
 
 export default function App() {
   const { pathname } = useLocation()
@@ -24,6 +25,20 @@ export default function App() {
   useEffect(() => {
     if (pathname !== firstPath.current) navigated.current = true
   }, [pathname])
+
+  // a tool shown inside another site: the tool alone, no menus
+  if (pathname.startsWith('/embed/')) {
+    return (
+      <UiProvider>
+        <main id="main" className="min-h-screen bg-ink font-body">
+          <Routes>
+            <Route path="/embed/:slug" element={<EmbedPage />} />
+          </Routes>
+        </main>
+        <Analytics />
+      </UiProvider>
+    )
+  }
 
   return (
     <UiProvider>

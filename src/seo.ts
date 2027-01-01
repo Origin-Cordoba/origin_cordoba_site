@@ -26,6 +26,9 @@ export const toolTitle = (t: Tool) =>
   t.category === 'image-converters' && t.slug !== 'image-converter' ? `${t.name} Converter` : t.name
 
 /** Every address the site has, for prerendering and the sitemap. */
+/** Tools shown on their own for other sites (see EmbedPage); kept out of the sitemap. */
+export const embedPaths = () => tools.map((t) => `/embed/${t.slug}`)
+
 export function allPaths() {
   const paths = ['/', '/tools', '/packs', '/about', '/privacy']
   for (const c of categories) paths.push(`/tools/category/${c.slug}`)
@@ -238,6 +241,12 @@ export function metaFor(path: string, origin: string): Meta {
       path: p,
       jsonLd: [crumbs([['Home', '/'], ['Privacy', p]])],
     }
+  }
+
+  if (parts[0] === 'embed' && parts.length === 2) {
+    const t = toolBySlug(parts[1])
+    // the same tool as its real page, so only that page should be found in search
+    if (t) return { title: full(t.name), description: t.description, path: p, noindex: true }
   }
 
   return {

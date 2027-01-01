@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 const root = process.cwd()
 const dist = path.join(root, 'dist')
 const ssrDir = path.join(root, 'dist-ssr')
-const { render, allPaths, metaFor, headTags, llmsTxt, lastModified } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
+const { render, allPaths, embedPaths, metaFor, headTags, llmsTxt, lastModified } = await import(pathToFileURL(path.join(ssrDir, 'entry-server.js')).href)
 
 const origin = (
   process.env.SITE_URL ||
@@ -45,6 +45,14 @@ for (const url of paths) {
   }
   const rel = url.replace(/^\//, '')
   fs.mkdirSync(path.join(dist, rel), { recursive: true })
+  fs.writeFileSync(path.join(dist, rel, 'index.html'), html)
+  fs.writeFileSync(path.join(dist, `${rel}.html`), html)
+}
+// tools on their own, for other sites to show (not in the sitemap, marked noindex)
+for (const url of embedPaths()) {
+  const rel = url.replace(/^\//, '')
+  fs.mkdirSync(path.join(dist, rel), { recursive: true })
+  const html = page(url)
   fs.writeFileSync(path.join(dist, rel, 'index.html'), html)
   fs.writeFileSync(path.join(dist, `${rel}.html`), html)
 }
