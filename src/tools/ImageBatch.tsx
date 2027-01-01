@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Download, FileArchive, Trash, X } from 'lucide-react'
 import type { ImageFormat, OutFormat, SourceFormat } from '../data/tools'
-import { baseName, bytes, canvas, download, drawScaled, encode, EXT, formatOf, isSvg, LABEL, loadImage, loadSvg, sourceLabel, typeLabel } from '../lib/files'
+import { baseName, bytes, canvas, download, drawScaled, encode, EXT, formatOf, isPsd, isSvg, LABEL, loadImage, loadPsd, loadSvg, sourceLabel, typeLabel } from '../lib/files'
 import { makeIco } from '../lib/ico'
 import { makeZip } from '../lib/zip'
 import { DropZone, ErrorNote, Segmented, Spinner } from './shared'
@@ -167,7 +167,7 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
           const bkey = svg ? `${it.id}@${opts.svgScale}` : String(it.id)
           let bmp = bitmaps.current.get(bkey)
           if (!bmp) {
-            bmp = svg ? await loadSvg(it.file, opts.svgScale) : await loadImage(it.file)
+            bmp = svg ? await loadSvg(it.file, opts.svgScale) : isPsd(it.file) ? await loadPsd(it.file) : await loadImage(it.file)
             bitmaps.current.set(bkey, bmp)
           }
           const src = formatOf(it.file)
@@ -385,7 +385,7 @@ export default function ImageBatch({ mode, to, from, toolName }: { mode: Mode; t
         compact={items.length > 0}
         title={from ? `Drop ${sourceLabel(from)} ${from === 'svg' ? 'files' : 'images'} here` : undefined}
         note={from ? 'Other image types work too.' : 'PNG, JPG, WebP, SVG, GIF (first frame), BMP and AVIF.'}
-        accept={from === 'svg' ? 'image/svg+xml,.svg,image/*' : 'image/*'}
+        accept={from === 'svg' ? 'image/svg+xml,.svg,image/*' : from === 'psd' ? '.psd,image/vnd.adobe.photoshop,image/*' : 'image/*,.psd'}
       />
 
       <ErrorNote>{error}</ErrorNote>

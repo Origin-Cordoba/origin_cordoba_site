@@ -5,10 +5,20 @@ export const EXT: Record<ImageFormat, string> = { png: 'png', jpeg: 'jpg', webp:
 export const LABEL: Record<ImageFormat, string> = { png: 'PNG', jpeg: 'JPG', webp: 'WebP' }
 
 /** Names for formats a browser can open but not save, for labels only. */
-const SOURCE_LABEL: Record<string, string> = { svg: 'SVG', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', ico: 'ICO' }
+const SOURCE_LABEL: Record<string, string> = { svg: 'SVG', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', ico: 'ICO', psd: 'PSD' }
 export const sourceLabel = (f: string) => LABEL[f as ImageFormat] ?? SOURCE_LABEL[f] ?? f.toUpperCase()
 
 export const isSvg = (file: { type: string; name: string }) => file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name)
+export const isPsd = (file: { type: string; name: string }) => /photoshop|psd/i.test(file.type) || /\.psd$/i.test(file.name)
+
+/** Open a Photoshop file as the flattened picture Photoshop saved inside it (what you see with
+    every visible layer merged). The reader is loaded only when a PSD is opened. */
+export async function loadPsd(file: Blob): Promise<ImageBitmap> {
+  const { readPsd } = await import('ag-psd')
+  const psd = readPsd(await file.arrayBuffer(), { skipLayerImageData: true, skipThumbnail: true, useImageData: false })
+  if (!psd.canvas) throw new Error('This PSD has no merged picture saved in it. In Photoshop, turn on "Maximize compatibility" when saving.')
+  return createImageBitmap(psd.canvas as HTMLCanvasElement)
+}
 
 /** Short name of any image file's format (PNG, SVG, AVIF ...), or null. */
 export function typeLabel(file: { type: string; name: string }): string | null {
@@ -169,5 +179,5 @@ export function drawScaled(src: CanvasImageSource & { width: number; height: num
 
 /** Accept files from an input, a drop or a paste, keeping only images. */
 export function imagesFrom(list: FileList | File[] | null | undefined) {
-  return Array.from(list ?? []).filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif|svgz?|ico)$/i.test(f.name))
+  return Array.from(list ?? []).filter((f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif|svgz?|ico|psd)$/i.test(f.name))
 }

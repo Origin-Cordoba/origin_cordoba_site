@@ -63,7 +63,7 @@ export const packs: Pack[] = [
     name: 'Fantasy Tanks',
     tagline: 'Five low-poly tanks, each with its own magic.',
     description:
-      'A low-poly fantasy tank pack for Unity: five tanks with a machine gun and a special weapon each, effects, sound and drop-in prefabs that drive and shoot the moment you press Play.',
+      'A low-poly fantasy tank pack for Unity: five tanks, each with a machine gun and a special weapon, plus effects, sound and prefabs that drive and shoot on Play.',
     store: { name: 'Unity Asset Store', url: FANTASY_TANKS_STORE },
     engine: 'Unity 6, URP',
     cover: lineup,

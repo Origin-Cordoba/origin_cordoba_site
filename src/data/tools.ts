@@ -22,7 +22,7 @@ import { categoryBySlug } from './categories'
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp'
 /** Formats browsers can open but not save; converter pages can start from these. */
-export type SourceFormat = ImageFormat | 'svg' | 'avif' | 'gif' | 'bmp'
+export type SourceFormat = ImageFormat | 'svg' | 'avif' | 'gif' | 'bmp' | 'psd'
 /** What a converter page saves: a browser image format, or a Windows icon. */
 export type OutFormat = ImageFormat | 'ico'
 
@@ -388,8 +388,49 @@ function fromFormat(): Tool[] {
         ],
       },
     },
+    {
+      from: 'psd',
+      to: 'png',
+      seoTitle: 'PSD to PNG Converter: Open Photoshop Files Without Photoshop',
+      description: 'Convert PSD to PNG online for free, without Photoshop. Saves the merged picture with transparency, many files at once. Runs in your browser: nothing is uploaded.',
+      peek: 'Opens Photoshop files and saves the merged picture as a PNG, transparency included. No Photoshop needed.',
+      keywords: ['psd to png', 'convert psd', 'open psd without photoshop', 'psd viewer', 'photoshop to png', 'psd converter', 'psd to png transparent'],
+      steps: ['Drop your PSD files on the box, or press "Choose images".', 'Each one is opened and its merged picture saved as PNG.', 'Download each PNG, or all of them in one .zip.'],
+      faqs: [
+        { q: 'Which layers end up in the PNG?', a: 'You get the picture as Photoshop last saved it, with every layer that was visible merged together. Hidden layers stay hidden. To export one layer on its own, hide the others in Photoshop or another editor first.' },
+        { q: 'It says the PSD has no merged picture. Why?', a: 'Photoshop stores a merged copy of the image only when "Maximize PSD and PSB File Compatibility" is on. Turn it on in Photoshop\'s File Handling settings and save again, or export from the program that made the file.' },
+        { q: 'Does it keep transparency?', a: 'Yes. Transparent areas of the PSD stay transparent in the PNG.' },
+      ],
+      guide: {
+        title: 'Getting art out of a PSD',
+        intro: 'Artists often hand over game art as PSD files. Game engines, websites and most tools want a PNG instead, and not everyone has Photoshop.',
+        sections: [
+          { h: 'What this reads', p: ['A PSD holds every layer separately plus one merged picture of the visible layers. This tool uses the merged picture, so the PNG looks exactly like the file did in Photoshop when it was last saved, including effects and adjustment layers.'] },
+          { h: 'Big files', p: ['Very large PSDs (many thousands of pixels across, or hundreds of megabytes) can take a while or run out of browser memory, since everything happens on your computer. Close other tabs if a big file fails.'] },
+        ],
+      },
+    },
+    {
+      from: 'psd',
+      to: 'jpeg',
+      seoTitle: 'PSD to JPG Converter: Free, No Photoshop Needed',
+      description: 'Convert PSD to JPG online for free, with a quality slider and a background colour for transparent areas. Many files at once, in your browser, no upload.',
+      peek: 'Turns Photoshop files into JPGs for sharing or uploading, with a quality slider.',
+      keywords: ['psd to jpg', 'psd to jpeg', 'convert psd to jpg', 'photoshop to jpg', 'psd converter'],
+      faqs: [
+        { q: 'What happens to transparent areas?', a: 'JPG has no transparency, so they are filled with the Background colour, white unless you change it. Use PSD to PNG to keep transparency.' },
+        { q: 'Which layers are used?', a: 'The merged picture Photoshop saved, with every visible layer combined. Hidden layers are left out.' },
+      ],
+      guide: {
+        title: 'Sharing a PSD as a JPG',
+        intro: 'A JPG opens on any phone, in any chat and in every upload form, which makes it the easy way to show a PSD to someone who does not have Photoshop.',
+        sections: [
+          { h: 'Quality', p: ['Start at quality 90. For concept art with fine detail, go higher. If the file has to fit under an upload limit, lower it step by step and check the edges.'] },
+        ],
+      },
+    },
   ]
-  const icon: Record<string, LucideIcon> = { svg: FileImage, avif: ArrowRightLeft, gif: ArrowRightLeft, bmp: ArrowRightLeft }
+  const icon: Record<string, LucideIcon> = { svg: FileImage, avif: ArrowRightLeft, gif: ArrowRightLeft, bmp: ArrowRightLeft, psd: FileImage }
   return pages.map((p) => {
     const a = p.from.toUpperCase()
     const b = NAMES[p.to]
@@ -424,7 +465,7 @@ export const tools: Tool[] = [
     takes: 'GIF, MP4, WebM, MOV, animated WebP or PNG',
     gives: 'A PNG sheet, plus files for Godot, Unity and Phaser',
     seoTitle: "Sprite Sheet Maker: GIF and Video to Sprite Sheet Online",
-    updated: '2026-12-27',
+    updated: '2026-12-31',
     description:
       'Free sprite sheet maker: turn a GIF or video into a sprite sheet for Godot, Unity, Phaser and more. Finds the loop and removes the background, in your browser.',
     category: 'game-assets',
@@ -611,7 +652,7 @@ export const tools: Tool[] = [
     takes: 'A sprite sheet image',
     gives: 'Numbered PNG frames in a .zip',
     seoTitle: "Sprite Sheet Cutter Online: Split a Sheet Into Frames",
-    updated: '2026-12-27',
+    updated: '2026-12-31',
     description:
       'Cut a sprite sheet into individual PNG frames online. Set the grid, preview the animation and download every frame in a .zip. Free, in your browser.',
     category: 'game-assets',
@@ -824,7 +865,7 @@ export const tools: Tool[] = [
     takes: 'A square image, 1024 px or more',
     gives: 'Every icon size in a .zip',
     seoTitle: "App Icon Generator Online: Android, iOS and Web Sizes",
-    updated: '2026-12-27',
+    updated: '2026-12-31',
     description:
       'Generate app icons for Android, iOS and the web from one image. Get mipmap folders, an Xcode AppIcon set and favicons in a .zip. Free, in your browser.',
     category: 'game-assets',

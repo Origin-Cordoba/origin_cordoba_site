@@ -137,6 +137,8 @@ export function metaFor(path: string, origin: string): Meta {
           isAccessibleForFree: true,
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           provider: { '@id': url('/#organization'), '@type': 'Organization', name: SITE_NAME },
+          datePublished: t.added,
+          dateModified: t.updated ?? t.added,
         },
         crumbs([['Home', '/'], ['Tools', '/tools'], [c.name, `/tools/category/${c.slug}`], [t.name, p]]),
       ]
@@ -260,7 +262,9 @@ export function metaFor(path: string, origin: string): Meta {
 /** When a page's text last changed, if known. A wrong date is worse than none. */
 export function lastModified(path: string) {
   const [section, slug, extra] = path.split('/').filter(Boolean)
-  return section === 'tools' && slug && !extra ? toolBySlug(slug)?.updated : undefined
+  if (section !== 'tools' || !slug || extra) return undefined
+  const t = toolBySlug(slug)
+  return t ? (t.updated ?? t.added) : undefined
 }
 
 /** The tags that go in <head> for a page. Used by the prerender step. */

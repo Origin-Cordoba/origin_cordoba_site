@@ -21,6 +21,14 @@ export default function Packs() {
           ))}
         </ul>
         <p className="body mt-8 text-center">More packs are on the way.</p>
+        <section aria-labelledby="packs-every" className="mt-16 grid gap-6 lg:grid-cols-[5fr_7fr] lg:gap-14">
+          <h2 id="packs-every" className="heading">In every pack</h2>
+          <ol className="steps">
+            <li><span><strong>Ready to play.</strong> Prefabs are set up with their scripts, effects and sound, so they work the moment you drop them into a scene and press Play.</span></li>
+            <li><span><strong>Full source.</strong> Every C# script is included, so you can change how things move, shoot or sound.</span></li>
+            <li><span><strong>Made for current Unity.</strong> Built for Unity 6 and the Universal Render Pipeline, with the render pipeline listed on each pack.</span></li>
+          </ol>
+        </section>
       </section>
     </>
   )

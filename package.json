@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
+    "ag-psd": "^34.4.6",
     "gifenc": "^1.0.3",
     "lucide-react": "1.68.0",
     "react": "^19.2.7",

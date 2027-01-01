@@ -204,6 +204,20 @@ export default function ToolLibrary() {
           </section>
         )}
 
+        {category?.guide && (
+          <section aria-labelledby="cat-guide" className="mt-14 grid gap-6 lg:grid-cols-[5fr_7fr] lg:gap-14">
+            <h2 id="cat-guide" className="heading">Choosing the right tool</h2>
+            <div className="space-y-6">
+              {category.guide.map((g) => (
+                <div key={g.h}>
+                  <h3 className="text-lg font-semibold text-bone">{g.h}</h3>
+                  <p className="mt-2 leading-relaxed text-bone-dim">{g.p}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {category ? (
           <nav aria-labelledby="other-cats" className="mt-16">
             <h2 id="other-cats" className="text-lg font-semibold">Other categories</h2>

@@ -9,6 +9,7 @@ import FavouriteButton from '../components/FavouriteButton'
 import Shape from '../components/Shape'
 import ToolList from '../components/ToolRow'
 import ToolWidget from '../tools'
+import EmbedCode from '../components/EmbedCode'
 import NotFound from './NotFound'
 
 /** One page per tool: the tool itself first, then how to use it, questions and related tools. */
@@ -38,6 +39,9 @@ export default function ToolPage() {
       </span>
       <FavouriteButton slug={tool.slug} name={tool.name} withLabel className="ml-1" />
       {wide && <a href="#how-to" className="btn btn-ghost btn-sm">How it works</a>}
+      <span className="hint ml-1">
+        Updated <time dateTime={tool.updated ?? tool.added}>{new Date((tool.updated ?? tool.added) + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</time>
+      </span>
     </>
   )
 
@@ -135,6 +139,7 @@ export default function ToolPage() {
                 <p>{f.a}</p>
               </details>
             ))}
+            <EmbedCode tool={tool} />
           </div>
         </section>
 
